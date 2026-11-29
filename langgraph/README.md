@@ -79,7 +79,7 @@ live in `state/stories.sqlite`.
 | --- | --- |
 | `build`, `lint`, `unit-tests`, `journey`, `accessibility` | The command from the project sheet |
 | `rule-checks` | W09 native elements outside atoms, W13 file length, W22 comments, W24 design tool names |
-| `final-verification` | One commit line per changed repository, `commitlint` on each line, `secretlint` on the changed files; then it writes the `git add` and `git commit` command for each repository, staging only the story's own files |
+| `final-verification` | One commit line per repository with uncommitted changes, `commitlint` on each line, `secretlint` on the changed files; then it writes `cd <absolute path> && git add -A && git commit -m <line> && git push` for each repository, submodules first and the workspace root last, staging all its uncommitted changes |
 
 The other `machine` rules of `rules/rule-table.md` are not implemented yet.
 

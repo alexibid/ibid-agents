@@ -44,7 +44,7 @@
       "id": "approval",
       "name": "Aprovação",
       "doneBy": "user",
-      "task": "Show the user the diff of every changed file, the single commit line (fix(<scope>): <subject>), what you handed over, and the one remote action you need, such as a rerun. Wait for an explicit yes and quote the user's exact words in \"userWords\". The user commits and pushes; never change git state.",
+      "task": "Show the user the diff of every changed file, one ready command per repository with uncommitted changes (cd '<absolute path>' && git add -A && git commit -m 'fix(<scope>): <subject>' && git push), submodules first and the workspace root last, no Co-Authored-By, what you handed over, and the one remote action you need, such as a rerun. Wait for an explicit yes and quote the user's exact words in \"userWords\". The user commits and pushes; never change git state.",
       "fields": {
         "userApproved": "yes",
         "userWords": "text"

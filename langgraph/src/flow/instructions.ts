@@ -34,7 +34,7 @@ const TASKS: Readonly<Partial<Record<StepName, string>>> = {
   'ux-critique': 'Use the changed screens critically. Report each problem with its severity and a screenshot. Write no code.',
   'visual-gate': 'Render the figure, inspect every detail against the reference art, and judge each part separately.',
   review: 'Read the diff against the judgement rules of the rule table and the project sheet. Mark a finding blocking when a rule is broken.',
-  'final-verification': 'Prepare one Conventional Commit line per changed repository, plus the workspace root when a submodule changed.',
+  'final-verification': 'Prepare one Conventional Commit line per repository with uncommitted changes (all of them, not only those of this story), plus the workspace root when a submodule changed.',
 };
 
 const HAND_BACK: Readonly<Partial<Record<StepName, string>>> = {

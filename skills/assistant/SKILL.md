@@ -116,7 +116,7 @@ When `status` is `finished`:
 
 1. **Deliver commit commands FIRST (stop and wait — never close or file follow-ups yet)**:
    - Show the final bulleted status list with all steps `[✅ Concluído]`.
-   - Output the exact git commit commands returned by `final-verification` (after `/devops` green validation, unless the user explicitly waives it), each in its own `bash` block, submodules first and workspace root last, without rewriting or merging them.
+   - Output the exact git commit commands returned by `final-verification` (after `/devops` green validation, unless the user explicitly waives it), each in its own `bash` block, submodules first and workspace root last, without rewriting or merging them. Each is `cd '<absolute path>' && git add -A && git commit -m '<line>' && git push` and covers all uncommitted changes of its repository, not only the story's; no `Co-Authored-By`. Whenever the user asks for commits, give that same form for every repository with uncommitted changes. Never run them yourself.
    - List the story's `followUps` concisely in short bullets for visibility (non-blocking review findings, medium/low UX findings, and what the agents declared), if any.
    - **Stop and wait for the user to commit.** Never start `/project-manager` or `/issue-review` before the user commits and commit confirmation succeeds, and never ask to approve follow-up drafts or close story/epic/decision issues before the commit commands are delivered and committed.
 2. **Confirm commit FIRST, THEN close remaining issues and file follow-ups**:

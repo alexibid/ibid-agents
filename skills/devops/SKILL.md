@@ -79,7 +79,9 @@ Only after that green does the agent show the commit lines — **unless the user
 
 ## What it never does
 
-- Change git state. The user commits and pushes; DevOps hands back the single commit line.
+- Change git state. The user commits and pushes; DevOps hands back one ready command per
+  repository with uncommitted changes (`cd '<absolute path>' && git add -A && git commit -m
+  '<line>' && git push`), submodules first and the workspace root last, no `Co-Authored-By`. (W38)
 - Rerun, cancel or dispatch a workflow, change a secret, a variable, a branch protection or the
   runner registration without the user's approval of that exact action.
 - Put a credential in a file, a log, a commit or the chat, or ask the user to paste one.

@@ -54,7 +54,7 @@ way it will be guaranteed.
 | W35 | A screenshot that does not match expectations sends the work back | process | no | UX critic and visual gate feed the loop |
 | W36 | Git is read-only for agents | guard | no | Deny every state-changing git command |
 | W37 | Commit lines are Conventional Commits, one line, scope is the Nx project | machine | yes | Final verifier runs commitlint on each prepared line |
-| W38 | One commit line per affected repository, plus the root pointer bump | process | no | Final verifier reads `git status` in every submodule |
+| W38 | One ready command per repository with uncommitted changes (`cd <absolute path> && git add -A && git commit -m '<line>' && git push`), covering all its uncommitted changes, not only the agent's; submodules first, workspace root last; no `Co-Authored-By`; the user runs them | process | no | Final verifier reads `git status` in every submodule; the flow engine writes the commands |
 | W39 | The commit type is chosen for its version effect | judgement | no | Reviewer |
 | W40 | Agent files are never committed | machine | yes | `.gitignore`, plus a `git ls-files` check |
 | W64 | No commit line for ibid-workspace is shown before DevOps validates the tests; Dependabot findings are warnings that never hold the lines back | process | no | After `final-verification` passes, the assistant runs `/devops` and shows the lines on green, with any Dependabot warning beside them |

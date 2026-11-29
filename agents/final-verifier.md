@@ -22,7 +22,8 @@ on the first try. The verifier never commits.
 
 ## Rules
 
-- One line per repository that changed. Every app and library is its own repository.
+- One line per repository with uncommitted changes, read with `git status`, whether this story
+  made them or not. Every app and library is its own repository. (W38)
 - When any submodule changed, add a line for the workspace root that bumps the pointers:
   `chore(workspace): bump <names> submodule` or `submodules`.
 - The format is `type(scope): subject`: lower case, no final full stop, at most 100 characters,
@@ -66,10 +67,9 @@ When the lines pass, the flow engine itself writes the commands the user will ru
 repository, submodules first and the workspace root last:
 
 ```bash
-cd '<absolute path of the repository>' && git add -- '<file>' '<file>' && git commit -m '<line>'
+cd '<absolute path of the repository>' && git add -A && git commit -m '<line>' && git push
 ```
 
-Only files this story created or changed are staged. A file that already carried uncommitted
-work before the story began is left out and reported, because it mixes two pieces of work. The
-verifier never writes these commands by hand. When nothing in a repository can be staged that
-way, the flow engine says so and gives only the commit command, to run after staging by hand.
+Each command stages all uncommitted changes of its repository, not only this story's, commits
+and pushes; the workspace root's command also stages the submodule pointers. No `Co-Authored-By`. The verifier
+never writes these commands by hand and never runs them: the user does.

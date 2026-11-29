@@ -28,8 +28,8 @@ If the user mentions or asks to use a custom skill/agent (e.g., `/assistant`, `/
 - **Zero Comments in Source or Tests (W22)**: Code must be self-explanatory. No comments in source or test files.
 
 ## 5. Git & Submodule Handover Protocol
-- **User Commits Only**: The agent is strictly read-only on git (`git status`, `git diff`, `git log`).
-- **Multi-Submodule Commits**: When changes touch multiple git submodules or projects, always provide the Conventional Commit for every impacted submodule plus the root workspace pointer bump.
+- **User Commits Only**: The agent is strictly read-only on git (`git status`, `git diff`, `git log`) and never runs `git add`, `git commit` or `git push` itself.
+- **Commit Hand-Over**: When commits are asked for, give one ready command per repository with uncommitted changes: `cd '<full path>' && git add -A && git commit -m '<single line>' && git push`. It covers all uncommitted changes of that repository, not only the agent's; submodules first and the workspace root last; no `Co-Authored-By`.
 - **DevOps Before Any ibid-workspace Commit**: Before presenting any commit text for `ibid-workspace` `main` (root or submodules), run `/devops` through the flow engine to validate Dependabot and tests. Show commit text only after DevOps reports green.
 
 ## 6. Verification & Test Invariant

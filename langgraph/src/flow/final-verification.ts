@@ -30,7 +30,7 @@ export async function verifyHandover(
     ...(await rejectedLines(lines, workspaceRoot)),
     ...(await leakedSecrets(changedFiles, workspaceRoot)),
   ];
-  return problems.length === 0 ? passed(handoverCommands(lines, changedFiles, workspaceRoot)) : failed(problems);
+  return problems.length === 0 ? passed(handoverCommands(lines, workspaceRoot)) : failed(problems);
 }
 
 function repositoriesWithoutLine(
