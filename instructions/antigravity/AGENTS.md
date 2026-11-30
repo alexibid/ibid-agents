@@ -1,6 +1,10 @@
 # Custom Skills & the flow engine Orchestration Rule
 
-## 0. Pending Pulls Before Anything Else
+## 0. One Model For Every Agent
+- Every agent and subagent runs on Gemini 4 Hydrogen (`Model: "inherit"`, with the conversation on Hydrogen). If the conversation is on another model, say so and wait.
+- Never change model on your own. When another one is truly needed, say which and why, and wait for the user to accept; the acceptance covers that task only.
+
+## 0.1. Pending Pulls Before Anything Else
 - At the start of every conversation, before reading, planning or changing code, run `git fetch` and check whether ibid-workspace (the root and every submodule) or ibid-agents is behind its remote (`git rev-list --count HEAD..@{upstream}`). If any is, tell the user which ones, ask them to pull, and wait for their confirmation.
 
 ## 0.5. Cross-Interface Handoff (Claude ↔ Antigravity)

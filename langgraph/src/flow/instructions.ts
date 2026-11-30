@@ -3,7 +3,7 @@ import type { Story } from '../domain/plan.js';
 import { agentsJoining, GENERIC_SPECIALIST, type TeamStep } from '../domain/project-team.js';
 import { discoveryRulesFor } from '../domain/discovery.js';
 import { conditionsUsedBy, isOutsideWorkspace, type ProjectSheet } from '../domain/sheet.js';
-import { modelsFor, type StepModels } from '../domain/step-models.js';
+import { STEP_MODELS, type StepModels } from '../domain/step-models.js';
 import { ownerOf, type StepName } from '../domain/steps.js';
 import type { HistoryEntry, FlowStateValue } from './state.js';
 
@@ -78,7 +78,7 @@ export function planInstruction(state: FlowStateValue): Instruction {
     waitingFor: 'plan',
     step: 'plan',
     doneBy: specialistOf(state.sheet),
-    models: modelsFor('plan'),
+    models: STEP_MODELS,
     task: PLAN_TASK,
     handBack: planHandBack(state.sheet),
     contracts: [
@@ -107,7 +107,7 @@ export function stepInstruction(step: StepName, state: FlowStateValue, changedFi
     waitingFor: 'step',
     step,
     doneBy: ownerWithProjectAgents(step, state),
-    models: modelsFor(step),
+    models: STEP_MODELS,
     task: step === 'validate-tests' ? validationTask(state, changedFiles) : (TASKS[step] ?? ''),
     handBack: withFollowUps(HAND_BACK[step] ?? ''),
     contracts: [

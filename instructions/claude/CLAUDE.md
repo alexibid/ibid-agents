@@ -116,6 +116,13 @@ Antes de propor qualquer código, o Claude Code deve verificar mentalmente:
 
 ---
 
+## 🧠 Modelo fixo para todos os agentes
+
+- Todos os agentes e subagentes, em qualquer fluxo e projeto, usam **Sonnet** no Claude e **Gemini 4 Hydrogen** no Antigravity/Gemini. No Claude, passa sempre `model: "sonnet"` ao lançar um subagente; no Antigravity, `Model: "inherit"` com a conversa em Hydrogen.
+- Nunca mudes de modelo por tua iniciativa. Só quando for mesmo necessário: diz qual e porquê, e espera que o utilizador aceite. A aceitação vale só para essa tarefa.
+
+---
+
 ## ⬇️ Pulls pendentes antes de tudo
 
 No início de cada conversa, antes de ler, planear ou alterar código, faz `git fetch` e vê se o ibid-workspace (raiz e todos os submódulos) ou o ibid-agents estão atrás do remoto (`git rev-list --count HEAD..@{upstream}`). Se algum estiver, diz ao utilizador quais são, pede-lhe para fazer o pull e espera pela confirmação.

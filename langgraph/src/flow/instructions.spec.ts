@@ -104,11 +104,11 @@ describe('stepInstruction', () => {
 });
 
 describe('the model named in an instruction', () => {
-  it('should name the lighter model of each client for the plan', () => {
-    expect(planInstruction(state({})).models).toEqual({ claude: 'sonnet', antigravity: 'flash' });
+  it('should keep the plan on the fixed model of each client', () => {
+    expect(planInstruction(state({})).models).toEqual({ claude: 'sonnet', antigravity: 'inherit' });
   });
 
-  it('should name the lighter model of each client for a review', () => {
-    expect(stepInstruction('review', state({ queue: ['review'] })).models).toEqual({ claude: 'sonnet', antigravity: 'flash' });
+  it('should keep a step that writes the change on the same fixed model', () => {
+    expect(stepInstruction('implement', state({ queue: ['implement'] })).models).toEqual({ claude: 'sonnet', antigravity: 'inherit' });
   });
 });

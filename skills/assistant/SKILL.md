@@ -48,11 +48,11 @@ The user's explicit instruction is always the primary command and overrides any 
 
 ## Normal work (default: no story)
 
-Creating a story is the **exception**, not the rule. For normal requests — content, copy, translations, images, CSS/layout tweaks, bug fixes, or direct code changes — never propose or start a story, a task, an issue, or run tests. Start `quick-change` (`start_agent_run` with `agent: "quick-change"` and the request in the user's words), hand its one step to a single subagent on the strongest model, submit the result, and report in short bullets what changed. Only run tests, QA, and verification when the user asks to commit.
+Creating a story is the **exception**, not the rule. For normal requests — content, copy, translations, images, CSS/layout tweaks, bug fixes, or direct code changes — never propose or start a story, a task, an issue, or run tests. Start `quick-change` (`start_agent_run` with `agent: "quick-change"` and the request in the user's words), hand its one step to a single subagent on the model fixed in Part Two, submit the result, and report in short bullets what changed. Only run tests, QA, and verification when the user asks to commit.
 
 ## Merge conflicts
 
-When the user asks to resolve a merge or its conflicts, never start a story, a task, an issue or a test. Start `merge-fix` (`start_agent_run` with `agent: "merge-fix"`), hand its one step to a single subagent on the strongest model, submit the result, and report in short bullets which files were resolved, then the `git add` line for the user to run. It has to be fast.
+When the user asks to resolve a merge or its conflicts, never start a story, a task, an issue or a test. Start `merge-fix` (`start_agent_run` with `agent: "merge-fix"`), hand its one step to a single subagent on the model fixed in Part Two, submit the result, and report in short bullets which files were resolved, then the `git add` line for the user to run. It has to be fast.
 
 ## Memory (`/archivist` on the flow engine)
 
@@ -95,9 +95,9 @@ Only open a story when the user explicitly asks for one, or when the request is 
 3. Post the initial bulleted status list showing the current step as `[🔄 Em curso]` and upcoming steps as `[⏳ Pendente]`.
 4. Always spawn a dedicated subagent for the step — never execute the step in your own context:
    - **Concrete agent slug**: the name of the first file in `contracts`, without `.md`. For `plan` that is the project's own specialist (such as `papikapi-specialist`); otherwise a generic contract (`test-author`, `developer`, `ui`, `nx`, `test-validator`, `browser-qa`, `accessibility-performance`, `ux-critic`, `visual-gate`, `reviewer`, `final-verifier`). Project agents named in `doneBy` after "with" (such as `blender`) are knowledge for that same subagent: pass their contracts too, never start their own flow.
-   - **In Antigravity**: call `define_subagent` with `Name: "<agent-slug>"` (if not yet defined in the conversation, granting write tools only to `test-author`, `developer`, `ui`, `nx`, `devops`) and `invoke_subagent` with `TypeName: "<agent-slug>"`, `Role: "<agent-slug>"` and `Model` set to `models.antigravity`.
+   - **In Antigravity**: call `define_subagent` with `Name: "<agent-slug>"` (if not yet defined in the conversation, granting write tools only to `test-author`, `developer`, `ui`, `nx`, `devops`) and `invoke_subagent` with `TypeName: "<agent-slug>"`, `Role: "<agent-slug>"` and `Model` set to `models.antigravity` (`inherit`: the conversation must be on Gemini 4 Hydrogen; if it is not, tell the user and wait).
    - **In Claude**: call `Agent` / `Task` with `subagent_type` (or `description`) set to `"<agent-slug>"` and `model` set to `models.claude`.
-   - **Model**: always the one `models` names for this step, never `inherit` or the conversation's own model. The flow engine keeps the strongest model for the steps that write the change and a lighter one for the steps that judge or report on it.
+   - **Model**: every subagent, in story steps and in every other flow (`devops`, `project-manager`, `quick-change`, `merge-fix` and the rest) as well as outside a flow, runs on Sonnet in Claude and on Gemini 4 Hydrogen in Antigravity. Never use another model on your own. When one is truly needed, say which and why, and wait for the user to accept; the acceptance covers that step only.
    - **What to pass to the subagent**: the `story`, the `brief`, the `task`, the file paths in `coreRules`, `contracts`, and `projectRules` (telling the subagent to read those files first), `lastResult` if repairing a failure, and the exact `handBack` JSON schema required by the flow engine. Never pass implementation details to `test-author`.
 5. When the subagent replies, submit its JSON payload to `ibid-langgraph` via `submit_plan` (for `plan`) or `submit_step` (for all other steps).
 6. Update the bulleted status list with the result. If `lastResult` failed, mark the repair in the bullets and delegate the returned step to its subagent.
