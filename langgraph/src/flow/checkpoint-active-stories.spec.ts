@@ -113,6 +113,7 @@ describe('CheckpointActiveStories with concurrent agent runs', () => {
       runCheckpoint('2026-11-26T10:06:00.000Z', {
         write: { content: `${ROOT}/apps/site/chapter.html` },
         images: { images: [`${ROOT}/apps/site/cover.webp`] },
+        replace: { replacedFiles: [`${ROOT}/apps/site/feature.webp`] },
       }),
     );
     insertRun.run(
@@ -131,7 +132,7 @@ describe('CheckpointActiveStories with concurrent agent runs', () => {
     const active = new CheckpointActiveStories(stateFile, { agentRunsFile: runsFile, workspaceRoot: ROOT });
 
     expect(await active.changedAlongside('story-1')).toEqual([
-      { storyId: 'content-creator~ch7', files: ['apps/site/chapter.html', 'apps/site/cover.webp'] },
+      { storyId: 'content-creator~ch7', files: ['apps/site/chapter.html', 'apps/site/cover.webp', 'apps/site/feature.webp'] },
       { storyId: 'quick-change~book', files: ['apps/site/book.scss'] },
     ]);
   });

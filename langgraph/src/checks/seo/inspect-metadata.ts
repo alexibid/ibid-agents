@@ -1,5 +1,6 @@
 import { attributeOf, linksWithRel, metaContent, tagsNamed, type HtmlDocument } from './html-tags.js';
 import type { SeoIssue } from './seo-audit-contract.js';
+import { mostTagsOnOneViewport } from './viewport-overlap.js';
 import { blocking, slugOf, warning, type SeoPage } from './seo-rules.js';
 
 export type TrailingSlashPolicy = 'always' | 'never' | 'undeclared';
@@ -32,10 +33,10 @@ export function jsonLdBlocksOf(document: HtmlDocument): unknown[] {
 
 function resourceHints({ document, filePath }: SeoPage): SeoIssue[] {
   const preconnects = linksWithRel(document, 'preconnect').length;
-  const highPriority = document.tags.filter((tag) => attributeOf(tag, 'fetchpriority').toLowerCase() === 'high').length;
+  const highPriority = mostTagsOnOneViewport(document.tags.filter((tag) => attributeOf(tag, 'fetchpriority').toLowerCase() === 'high'));
   return [
     ...(preconnects > MAX_PRECONNECTS ? [blocking('SEO01', filePath, `${preconnects} preconnect hints; the limit is ${MAX_PRECONNECTS}.`)] : []),
-    ...(highPriority > 1 ? [blocking('SEO03', filePath, `${highPriority} resources have fetchpriority="high"; only the LCP may.`)] : []),
+    ...(highPriority > 1 ? [blocking('SEO03', filePath, `${highPriority} resources have fetchpriority="high"; only the LCP may per viewport.`)] : []),
   ];
 }
 

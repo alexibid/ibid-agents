@@ -47,12 +47,21 @@ function missingSelfOrDefault({ page, path, alternates }: PageLinks): SeoIssue[]
   if (alternates.length === 0) {
     return [blocking('SEO15', page.filePath, 'The page declares no hreflang alternates.')];
   }
-  const hasSelf = alternates.some((alternate) => alternate.hreflang !== X_DEFAULT && alternate.path === path);
+  const selves = selfPathsOf(page, path);
+  const hasSelf = alternates.some((alternate) => alternate.hreflang !== X_DEFAULT && selves.includes(alternate.path));
   const hasDefault = alternates.some(({ hreflang }) => hreflang === X_DEFAULT);
   return [
     ...(hasSelf ? [] : [blocking('SEO15', page.filePath, 'The hreflang alternates do not include the page itself.')]),
     ...(hasDefault ? [] : [blocking('SEO15', page.filePath, 'The hreflang alternates have no x-default.')]),
   ];
+}
+
+// "/" is the x-default address: its canonical is the language home, which stands for the page itself.
+function selfPathsOf({ document }: SeoPage, path: string): string[] {
+  if (path !== '/') {
+    return [path];
+  }
+  return [path, ...linksWithRel(document, 'canonical').map((tag) => comparablePath(attributeOf(tag, 'href')))];
 }
 
 function brokenOrOneWay({ page, path, alternates }: PageLinks, byPath: ReadonlyMap<string, PageLinks>): SeoIssue[] {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { NOT_SYNCING } from '../backlog/issue-sync.js';
 import { agentRunFlowOf, SKILLS_DIRECTORY } from '../agent-runs/setup.js';
 import { Database } from '../store/database.js';
 import { runCase } from './case-runner.js';
@@ -11,7 +12,7 @@ const KEEP_RESULT = `
 
 const wanted = new Set(process.argv.slice(2));
 const database = new Database();
-const runs = await agentRunFlowOf(database);
+const runs = await agentRunFlowOf(database, NOT_SYNCING);
 const suites = (await evalsIn(SKILLS_DIRECTORY)).filter((suite) => wanted.size === 0 || wanted.has(suite.agent));
 let failures = 0;
 

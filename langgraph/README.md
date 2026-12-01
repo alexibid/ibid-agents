@@ -31,8 +31,8 @@ steps and face the same checks.
    journey when one is mandatory, and lists the parts of the libraries under the sheet's `Reuses`
    considered when it touches the interface.
 3. The mandatory steps of the project sheet that match the plan become the queue, in the order
-   of `rules/steps.md`. The story builds first (`implement`, `author-tests`, `build`, `lint`) and
-   stops as `ready-for-commit`; every other step (rule checks, unit tests, test validation,
+   of `rules/steps.md`. The story builds first (`implement`, `build`, `lint`) and
+   stops as `ready-for-commit`; every other step (test authoring, rule checks, unit tests, test validation,
    journeys, browser QA, UX, review, final verification) runs only with `advance_to_commit`.
 4. A step done by an agent pauses the flow until its evidence arrives. A step done by the
    program runs at once.

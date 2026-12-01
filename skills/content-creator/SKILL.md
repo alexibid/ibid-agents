@@ -1,6 +1,6 @@
 ---
 name: content-creator
-description: Writes web content with a strong SEO profile and proves every fact with a fixed, repeatable web research plan before it is used. Produces and improves images (crop, resize, compress to WebP or AVIF). Invoke /content-creator directly; it needs no user story and no assistant.
+description: Writes web content with a strong SEO profile and proves every fact with a fixed, repeatable web research plan before it is used. Produces and improves images (crop, resize, compress to WebP or AVIF), makes high density versions with the local Upscayl only and recaptures screenshots, replacing no picture before the user approved a comparison. Invoke /content-creator directly; it needs no user story and no assistant.
 ---
 
 # Content creator
@@ -63,6 +63,68 @@ python3 $S/images.py make <input> <output.avif> --box 120,40,800,800 --width 600
 - Every image gets a descriptive alt text in the content's language; decorative ones get empty
   alt text.
 
+## High density pictures
+
+For upscaling, recapturing or optimising existing pictures. This work has no research and no
+writing steps.
+
+### Rules
+
+- **Local only.** No picture, crop or preview is ever uploaded to any service, and no online
+  upscaler or generator is used.
+- **Install only with a yes.** When a tool is missing, name it, its size and its official source
+  (the maker's site or repository, or its Homebrew package) and wait for the user.
+- **Approval before replacing.** The user sees a full view and a zoomed crop, before and after,
+  and says yes. A yes covers only the pictures shown.
+- **Same picture.** Never distort, never crop, never retouch or add content.
+- **Previews stay outside repositories.** Candidates and comparisons go to the scratchpad or
+  another temporary folder, never to a folder under git.
+- **The project decides sizes and formats.** Read the project sheet in `rules/projects/`, the
+  issue and the code that consumes the pictures before producing anything. A format the project
+  keeps is not changed (WebP stays WebP).
+- **Say when a request contradicts a written criterion**, such as an issue that forbids
+  upscaling, and let the user decide before producing the picture.
+
+### Which way for each picture
+
+| Picture | Way |
+| --- | --- |
+| App or site screenshot, or anything with small text | Capture it again at high density |
+| Drawing or render whose original file can be exported larger | Export it again; upscale only if the user prefers |
+| Photo or illustration | Upscale 4x, then downscale to the target |
+
+A screenshot that cannot be captured again is reported, not upscaled.
+
+### Recapture
+
+- Same screen, view, language, theme and data as the picture it replaces.
+- Set the viewport to the target size divided by the density (377x736 at 3x gives 1131x2208)
+  and capture as PNG with the browser tools or the iOS simulator.
+- Use the app already running; when it is not running, ask the user to start it.
+- Encode with `scripts/images.py`: `make shot.png out.webp --quality 90`.
+
+### Upscale and compare
+
+`scripts/pictures.py` beside this file does both, the same way every time:
+
+```bash
+S=<ibid-agents>/skills/content-creator/scripts
+python3 $S/pictures.py upscale <picture> <scratch>/new.webp --min 1131x2208
+python3 $S/pictures.py compare <picture> <scratch>/new.webp <scratch>/compare.png --focus 0.5,0.3
+```
+
+- `upscale` runs the `upscayl-bin` inside `/Applications/Upscayl.app` at 4x, then downscales,
+  keeping the ratio, until both sides reach the minimum. It fails when 4x is not enough.
+- `--model`: `upscayl-standard-4x` (default) or `high-fidelity-4x` for photos,
+  `digital-art-4x` for illustrations. When in doubt, show the user both.
+- `compare` draws the full view and a zoomed crop around `--focus` (fractions of width and
+  height). It fails when the ratio changed. Look at it yourself first: invented texture, warped
+  lines or broken lettering mean another model or a rejected picture.
+- Both refuse to write inside a git repository.
+- Weigh every candidate: report bytes and size before and after, and lower `--quality`
+  (default 90) only while the zoomed crop stays clean.
+- Deleting a file, such as an outdated generated variant, needs its own yes.
+
 ## Tools
 
 - Web search and page reading for the research step only, following the plan.
@@ -88,10 +150,12 @@ works the same in Claude and in Antigravity.
 
 1. Before anything else, call `start_agent_run` on `ibid-langgraph` with `agent: "content-creator"`
    and the user's request in their words.
-2. Do only the step named in `next`, as its `task` says, then call `submit_agent_step` with the
+2. The first step asks for `work`: `pictures` (high density or optimisation of existing
+   pictures) or `writing` (everything else); only the steps of that work are handed out.
+3. Do only the step named in `next`, as its `task` says, then call `submit_agent_step` with the
    run id and a `handBack` in exactly the shape `next.handBack` shows.
-3. When `lastResult` failed, fix exactly what its details say and hand back again.
-4. Stop when `status` is `finished` or `needs-user`. Never report a step as done that the flow engine
+4. When `lastResult` failed, fix exactly what its details say and hand back again.
+5. Stop when `status` is `finished` or `needs-user`. Never report a step as done that the flow engine
    did not pass.
 
 If the flow engine cannot be reached, tell the user and stop.

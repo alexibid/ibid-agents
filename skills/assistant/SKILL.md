@@ -48,7 +48,7 @@ The user's explicit instruction is always the primary command and overrides any 
 
 ## Normal work (default: no story)
 
-Creating a story is the **exception**, not the rule. For normal requests — content, copy, translations, images, CSS/layout tweaks, bug fixes, or direct code changes — never propose or start a story, a task, an issue, or run tests. Start `quick-change` (`start_agent_run` with `agent: "quick-change"` and the request in the user's words), hand its one step to a single subagent on the model fixed in Part Two, submit the result, and report in short bullets what changed. Only run tests, QA, and verification when the user asks to commit.
+Creating a story is the **exception**, not the rule. For normal requests — content, copy, translations, images, CSS/layout tweaks, bug fixes, or direct code changes — never propose or start a story, a task, an issue, or run tests. Start `quick-change` (`start_agent_run` with `agent: "quick-change"`, the request in the user's words, the `issue` and `epic` URLs when it executes one, and `client` plus `conversationId` of this conversation), hand its one step to a single subagent on the model fixed in Part Two, submit the result, and report in short bullets what changed. Only run tests, QA, and verification when the user asks to commit.
 
 ## Merge conflicts
 
@@ -84,13 +84,13 @@ Only open a story when the user explicitly asks for one, or when the request is 
    - **Story**: one sentence (who wants what and why).
    - **Project & Size**: project name and `S` or `M`.
    - **Acceptance Criteria**: observable behaviours (yes/no), with zero code details.
-   - **Agents**: only the **Building** agents that will execute up to `ready-for-commit` (specialist → developer/ui → test-author). Verification and judgement agents (`/test-validator`, `/browser-qa`, `/accessibility-performance`, `/ux-critic`, `/visual-gate`, `/reviewer`, `/final-verifier`) and `/devops` never run during Building — state in parentheses that they run only once when closing the epic (`advance_epic_to_commit`, when the user asks to commit the epic), unless waived by the user.
+   - **Agents**: only the **Building** agents that will execute up to `ready-for-commit` (specialist → developer/ui). Verification and judgement agents (`/test-validator`, `/browser-qa`, `/accessibility-performance`, `/ux-critic`, `/visual-gate`, `/reviewer`, `/final-verifier`) and `/devops` never run during Building — state in parentheses that they run only once when closing the epic (`advance_epic_to_commit`, when the user asks to commit the epic), unless waived by the user.
 5. Every story comes from a GitHub issue, a sub-issue of its epic. When the work has none, start `/project-manager` to draft it and publish it once the user approves the text. Never start a story without its issue.
 6. Wait for an explicit go-ahead from the user before calling `start_story`.
 
 ## Part Two: Delegating Every Step Through the flow engine
 
-1. Call `start_story` on `ibid-langgraph` with `project`, `title`, `criteria` in English, the story's `issue` URL and its `epic` URL. A story that started without one gets them with `link_story_issue`.
+1. Call `start_story` on `ibid-langgraph` with `project`, `title`, `criteria` in English, the story's `issue` URL and its `epic` URL, plus `client` (`claude` or `antigravity`) and `conversationId` (the Claude session id, or the folder name under `~/.gemini/antigravity/brain/`), so the issue shows `status: working` with a link to this conversation. A story that started without one gets them with `link_story_issue`.
 2. Read `next` from the flow engine (`step`, `doneBy`, `models`, `task`, `contracts`, `projectRules`, `coreRules`, `handBack`).
 3. Post the initial bulleted status list showing the current step as `[🔄 Em curso]` and upcoming steps as `[⏳ Pendente]`.
 4. Always spawn a dedicated subagent for the step — never execute the step in your own context:

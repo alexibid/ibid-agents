@@ -20,6 +20,9 @@
                 {{ row.epic.title }}
               }
             </h3>
+            @if (row.epic.url !== '') {
+              <a class="board-epic__link" [href]="row.epic.url" target="_blank" rel="noopener">#{{ numberOf(row.epic) }}</a>
+            }
             <span class="board-state" [class]="'board-state board-state--' + row.epic.state">{{ stateName(row.epic) }}</span>
           </header>
           <div class="board-epic__progress">
@@ -43,13 +46,27 @@
                 @if (story.stage !== '') {
                   <span class="board-card__stage">{{ story.stage }}</span>
                 }
-                <span class="board-card__meta">{{ story.size }}{{ numberOf(story) === '' ? '' : ' · #' + numberOf(story) }}</span>
+                <span class="board-card__meta">
+                  {{ story.size }}
+                  @if (story.url !== '') {
+                    · <a class="board-card__link" [href]="story.url" target="_blank" rel="noopener">#{{ numberOf(story) }}</a>
+                  }
+                </span>
                 @if (story.tasks.length > 0) {
                   <ul class="board-card__tasks">
                     @for (task of story.tasks; track task.key) {
                       <li class="board-card board-card--task">
                         <span class="board-state" [class]="'board-state board-state--' + task.state">{{ stateName(task) }}</span>
-                        <span class="board-card__title" [class.board-card__title--closed]="task.state === 'closed'">{{ task.title }}</span>
+                        <span class="board-card__title" [class.board-card__title--closed]="task.state === 'closed'">
+                          @if (task.url !== '') {
+                            <a class="board-card__link" [href]="task.url" target="_blank" rel="noopener">{{ task.title }}</a>
+                          } @else {
+                            {{ task.title }}
+                          }
+                        </span>
+                        @if (task.url !== '') {
+                          <a class="board-card__meta board-card__link" [href]="task.url" target="_blank" rel="noopener">#{{ numberOf(task) }}</a>
+                        }
                       </li>
                     }
                   </ul>

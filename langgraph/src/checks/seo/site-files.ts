@@ -3,13 +3,22 @@ import type { TrailingSlashPolicy } from './inspect-metadata.js';
 import type { SeoIssue } from './seo-audit-contract.js';
 import { blocking } from './seo-rules.js';
 
+const headerRuleSchema = z
+  .object({
+    source: z.string().optional(),
+    glob: z.string().optional(),
+    regex: z.string().optional(),
+    headers: z.array(z.object({ key: z.string(), value: z.string() })),
+  })
+  .refine(({ source, glob, regex }) => [source, glob, regex].some((matcher) => matcher !== undefined), {
+    message: 'A header rule needs "source", "glob" or "regex".',
+  });
+
 export const hostingEntrySchema = z.object({
   public: z.string(),
   trailingSlash: z.boolean().optional(),
   rewrites: z.array(z.object({ source: z.string(), destination: z.string().optional() }).passthrough()).default([]),
-  headers: z
-    .array(z.object({ source: z.string(), headers: z.array(z.object({ key: z.string(), value: z.string() })) }))
-    .default([]),
+  headers: z.array(headerRuleSchema).default([]),
 });
 
 export type HostingEntry = z.infer<typeof hostingEntrySchema>;

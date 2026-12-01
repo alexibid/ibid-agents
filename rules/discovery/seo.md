@@ -13,8 +13,8 @@ sends the story back to `implement` with each problem, its file and how to fix i
 | Id | Category | Rule | Checked by |
 | --- | --- | --- | --- |
 | SEO01 | HINTS | At most 3 `preconnect` hints per page, only for origins the first view uses | `inspectMetadata` |
-| SEO02 | HINTS | `preload` only for critical fonts and the single LCP image; the preloaded image has `fetchpriority="high"` | `checkAssetOptimization` |
-| SEO03 | HINTS | `fetchpriority="high"` on the LCP resource only, at most one per page | `inspectMetadata` |
+| SEO02 | HINTS | `preload` only for critical fonts and the LCP image; one image preload per viewport, so a phone preload and a desktop preload with mutually exclusive `media` queries count as one; two that can apply to the same viewport (same or overlapping media, or one without media) block; the preloaded image has `fetchpriority="high"` | `checkAssetOptimization` |
+| SEO03 | HINTS | `fetchpriority="high"` on the LCP resource only, at most one per viewport; image preloads with mutually exclusive `media` queries count as one, any that can apply to the same viewport block | `inspectMetadata` |
 | SEO04 | SOCIAL | Open Graph: `og:title`, `og:description`, `og:url`, `og:type`, `og:locale` with one `og:locale:alternate` per other language, `og:image` of 1200x630 that is not an SVG, and `og:image:alt` | `inspectMetadata` |
 | SEO05 | SOCIAL | Twitter card: `twitter:card` is `summary_large_image`, with `twitter:image:alt` | `inspectMetadata` |
 | SEO06 | SOCIAL | `og:image:alt` is translated into the language of each page | `validateHreflangGraph` (warning) |

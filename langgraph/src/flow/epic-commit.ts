@@ -202,7 +202,7 @@ export function epicCommitUpdate({
       commitRequested: true,
       commitConfirmed: false,
       status: position >= queue.length ? 'finished' : 'working',
-      lastPasses: queue.includes('author-tests') ? { 'author-tests': currentFingerprint } : {},
+      lastPasses: {},
     },
   };
 }

@@ -2,6 +2,7 @@ import { END, START, StateGraph, interrupt, type BaseCheckpointSaver } from '@la
 import { followUpFor } from './decision-issues.js';
 import type { AgentFlowDefinition, FlowStep } from './definition.js';
 import { handBackShapeOf, judgeHandBack } from './judge.js';
+import { followingStep, possibleFollowers, routeProblems } from './routes.js';
 import { AgentRunState, type AgentRunStateUpdate, type AgentRunStateValue } from './state.js';
 
 export interface RunInstruction {
@@ -25,14 +26,13 @@ export function buildAgentRunGraph(definition: AgentFlowDefinition, checkpointer
   const steps = definition.steps;
   const graph = new StateGraph(AgentRunState);
 
-  steps.forEach((step, position) => {
-    graph.addNode(step.id, async (state: AgentRunStateValue) => runStep(definition, step, position, state));
+  steps.forEach((step) => {
+    graph.addNode(step.id, async (state: AgentRunStateValue) => runStep(definition, step, state));
   });
 
-  steps.forEach((step, position) => {
-    const following = steps[position + 1]?.id ?? END;
-    const destinations = [...new Set([step.id, following, END])];
-    graph.addConditionalEdges(step.id as never, (state: AgentRunStateValue) => routeAfter(step, following, state), destinations as never);
+  steps.forEach((step) => {
+    const destinations = [step.id, ...possibleFollowers(definition, step).map((follower) => follower.id), END];
+    graph.addConditionalEdges(step.id as never, (state: AgentRunStateValue) => routeAfter(definition, step, state), destinations as never);
   });
 
   graph.addEdge(START, steps[0]?.id as never);
@@ -44,13 +44,13 @@ export type AgentRunGraph = ReturnType<typeof buildAgentRunGraph>;
 async function runStep(
   definition: AgentFlowDefinition,
   step: FlowStep,
-  position: number,
   state: AgentRunStateValue,
 ): Promise<AgentRunStateUpdate> {
   const handedBack: unknown = interrupt(instructionFor(definition, step, state));
-  const verdict = await judgeHandBack(step, handedBack, state.results);
-  if (verdict.passed) {
-    const last = position === definition.steps.length - 1;
+  const judged = await judgeHandBack(step, handedBack, state.results);
+  const details = [...judged.details, ...routeProblems(definition, step, handedBack)];
+  if (details.length === 0) {
+    const last = followingStep(definition, step, { ...state.results, [step.id]: handedBack }) === undefined;
     const requiredFollowUp = last ? followUpFor(definition, state.linkedIssues) : 'none';
     return {
       status: last ? 'finished' : 'working',
@@ -63,16 +63,17 @@ async function runStep(
   return {
     status: attempts >= MAX_ATTEMPTS ? 'needs-user' : 'working',
     attempts: { ...state.attempts, [step.id]: attempts },
-    history: [{ step: step.id, passed: false, details: verdict.details }],
+    history: [{ step: step.id, passed: false, details }],
   };
 }
 
-function routeAfter(step: FlowStep, following: string, state: AgentRunStateValue): string {
+function routeAfter(definition: AgentFlowDefinition, step: FlowStep, state: AgentRunStateValue): string {
   if (state.status === 'needs-user') {
     return END;
   }
   const last = state.history.at(-1);
-  return last?.step === step.id && last.passed ? following : step.id;
+  const passed = last?.step === step.id && last.passed;
+  return passed ? (followingStep(definition, step, state.results)?.id ?? END) : step.id;
 }
 
 function instructionFor(definition: AgentFlowDefinition, step: FlowStep, state: AgentRunStateValue): RunInstruction {

@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { conversationFields, conversationOf, type ConversationClient } from '../backlog/conversation.js';
 import { ensureNoPendingDecision, PendingDecisionReviewError, type DecisionRunRecord } from '../agent-runs/decision-issues.js';
 import { IssueNotFoundError, verifyGithubIssues } from '../agent-runs/github-link.js';
 import { EpicProgressReader, type EpicProgress } from '../backlog/epic-progress.js';
@@ -41,10 +42,11 @@ export function registerStoryTools(
         criteria: z.array(z.string()).min(1).describe('The acceptance criteria, one per entry'),
         issue: issueUrl,
         epic: epicUrl,
+        ...conversationFields,
       },
     },
-    async ({ issue, epic, ...story }) =>
-      originChecked({ issue, epic })
+    async ({ issue, epic, client, conversationId, ...story }) =>
+      originChecked({ issue, epic, ...conversationFrom(client, conversationId) })
         .then((origin) => ensureNoPendingDecision(origin, workspace.decisionRuns?.() ?? []))
         .then((origin) => storyFlow.startStory(story, origin))
         .then(answer, refusal),
@@ -258,6 +260,11 @@ export function storiesToSync(reports: readonly StoryReport[]): StoryReport[] {
     }
   }
   return [...byIssue.values()];
+}
+
+function conversationFrom(client: ConversationClient, conversationId: string) {
+  const conversation = conversationOf(client, conversationId);
+  return conversation === undefined ? {} : { conversation };
 }
 
 async function originChecked(origin: StoryOrigin): Promise<StoryOrigin> {

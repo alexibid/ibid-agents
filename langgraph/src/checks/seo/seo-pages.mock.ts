@@ -73,6 +73,11 @@ export const builtPageWithPreloads = `<html lang="en"><head>
 <link rel="preload" as="image" href="side.webp">
 </head><body><img src="hero.webp"></body></html>`;
 
+export function imagePreloadPair(first: string, second: string): string {
+  const preload = (media: string) => `<link rel="preload" as="image" imagesrcset="a.webp 1x"${media} fetchpriority="high">`;
+  return `<html lang="en"><head>${preload(first)}${preload(second)}</head><body></body></html>`;
+}
+
 export const robotsWithSitemap = 'User-agent: *\nAllow: /\nSitemap: https://example.test/sitemap.xml\n';
 
 export const oneWayPortuguese: MockHead = {

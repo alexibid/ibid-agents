@@ -11,6 +11,13 @@ const stepSchema = z.object({
   task: z.string().min(1),
   fields: z.record(z.string(), z.enum(FIELD_KINDS)),
   calls: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).default([]),
+  onlyFor: z.string().min(1).optional(),
+});
+
+const routeSchema = z.object({
+  step: z.string().min(1),
+  field: z.string().min(1),
+  values: z.array(z.string().min(1)).min(2),
 });
 
 const followUpSchema = z.object({
@@ -23,18 +30,21 @@ const followUpSchema = z.object({
 const flowSchema = z.object({
   title: z.string().min(1),
   afterFinish: followUpSchema.optional(),
+  route: routeSchema.optional(),
   steps: z.array(stepSchema).min(1),
 });
 
 export type FieldKind = (typeof FIELD_KINDS)[number];
 export type FlowStep = z.infer<typeof stepSchema>;
 export type FlowFollowUp = z.infer<typeof followUpSchema>;
+export type FlowRoute = z.infer<typeof routeSchema>;
 
 export interface AgentFlowDefinition {
   readonly agent: string;
   readonly title: string;
   readonly skillFile: string;
   readonly afterFinish?: FlowFollowUp;
+  readonly route?: FlowRoute;
   readonly steps: readonly FlowStep[];
 }
 
@@ -68,11 +78,16 @@ export function definitionOf(agent: string, text: string, skillFile: string): Ag
   if (new Set(ids).size !== ids.length) {
     throw new InvalidAgentFlowError(agent, ['two steps share an id']);
   }
+  const routes = parsed.data.route?.values ?? [];
+  if (parsed.data.steps.some((step) => step.onlyFor !== undefined && !routes.includes(step.onlyFor))) {
+    throw new InvalidAgentFlowError(agent, ['a step is only for a route the flow does not declare']);
+  }
   return {
     agent,
     title: parsed.data.title,
     skillFile,
     ...(parsed.data.afterFinish !== undefined ? { afterFinish: parsed.data.afterFinish } : {}),
+    ...(parsed.data.route !== undefined ? { route: parsed.data.route } : {}),
     steps: parsed.data.steps,
   };
 }

@@ -3,13 +3,14 @@
 The vocabulary every project sheet uses. The flow engine owns the order; a sheet only says which
 steps are mandatory for that project and when.
 
-A story runs in two phases. **Building** runs `plan`, `implement` (developer and UI),
-`author-tests`, `build` and `lint`, then stops as `ready-for-commit`. **Commit** starts only when
-the user asks to commit (`advance_to_commit`) and runs everything else: rule checks, unit tests,
-test validation, journeys, browser QA, accessibility, performance, UX, visual gate, review and
-final verification. Tests are written while building but run and judged only at the commit. On a
-repair of the code `author-tests` passes as skipped: the tests already written stay, and the test
-author runs again only when the unit tests or the validator find a problem in them.
+A story runs in two phases. **Building** runs `plan`, `implement` (developer and UI), `build` and
+`lint`, then stops as `ready-for-commit`. **Commit** starts only when the user asks to commit
+(`advance_to_commit`, or `advance_epic_to_commit` for an epic) and runs everything else: test
+authoring, rule checks, unit tests, test validation, journeys, browser QA, accessibility,
+performance, UX, visual gate, review and final verification. Tests are written once, at the commit
+and for the whole epic, never story by story. On a repair of the code `author-tests` passes as
+skipped: the tests already written stay, and the test author runs again only when the unit tests
+or the validator find a problem in them.
 
 Any agent may hand back `questions` instead of guessing. The story then stops as `needs-user`
 without spending an attempt, and `resume_story` with the user's decision adds it to the brief.
@@ -17,7 +18,7 @@ without spending an attempt, and `resume_story` with the user's decision adds it
 | Step | Done by | Passes when |
 | --- | --- | --- |
 | `plan` | Specialist | Every mandatory step of the sheet is present and every criterion maps to a step |
-| `author-tests` | Test author | Right after the developer: the fewest behaviour tests that prove each criterion, component integration by default; on a test failure, only what failed is fixed |
+| `author-tests` | Test author | First step of the commit, once for the whole epic: the fewest behaviour tests that prove each criterion, component integration by default; on a test failure, only what failed is fixed |
 | `implement` | Developer or UI | The diff stays inside the files the plan named |
 | `build` | Flow engine | The project's build target succeeds |
 | `lint` | Flow engine | Zero errors and zero warnings |

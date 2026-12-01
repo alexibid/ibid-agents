@@ -105,9 +105,9 @@ describe('StoryFlow routing after a failed test validation', () => {
     await flow.submit(storyId, { files: [COVER], conditions: [] });
     tree.changed = [COVER];
     await flow.submit(storyId, { summary: 'opened the cover' });
+    await flow.advanceToCommit(storyId);
     tree.changed = [COVER, COVER_SPEC];
     await flow.submit(storyId, { specFiles: [COVER_SPEC] });
-    await flow.advanceToCommit(storyId);
 
     const sentBack = await flow.submit(storyId, {
       criteria: [{ criterion: 'The cover opens', test: 'Remove duplicate test in cover.spec.ts (T05)', proven: false }],

@@ -1,4 +1,5 @@
 import { Annotation } from '@langchain/langgraph';
+import type { Conversation } from '../backlog/conversation.js';
 import type { Fingerprint } from '../checks/workspace-changes.js';
 import type { Plan, Story } from '../domain/plan.js';
 import type { ProjectSheet } from '../domain/sheet.js';
@@ -9,6 +10,7 @@ export type StoryStatus = 'planning' | 'working' | 'ready-for-commit' | 'finishe
 export interface StoryOrigin {
   readonly issue: string;
   readonly epic: string;
+  readonly conversation?: Conversation;
 }
 
 export const NO_ORIGIN: StoryOrigin = { issue: '', epic: '' };

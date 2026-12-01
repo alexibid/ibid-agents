@@ -63,7 +63,7 @@ const always = (...steps: MandatoryStep['step'][]): MandatoryStep[] => steps.map
 const stepOf = (report: Awaited<ReturnType<StoryFlow['report']>>): string => (report.next === 'nothing' ? 'nothing' : report.next.step);
 
 describe('StoryFlow phases', () => {
-  it('should hand the code to the test author right after the developer', async () => {
+  it('should wait for the user once the code is written, without writing tests yet', async () => {
     const tree = new EditedTree();
     const flow = flowOver(tree, always('implement', 'author-tests', 'validate-tests', 'review'));
     const { storyId } = await flow.startStory(story);
@@ -72,39 +72,26 @@ describe('StoryFlow phases', () => {
 
     const built = await flow.submit(storyId, { summary: 'opened the cover' });
 
-    expect(stepOf(built)).toBe('author-tests');
+    expect(built.status).toBe('ready-for-commit');
+    expect(built.next).toBe('nothing');
+    expect(built.remainingSteps).toEqual(['author-tests', 'validate-tests', 'review']);
   });
 
-  it('should wait for the user once the code and its tests are written', async () => {
+  it('should write the tests first and validate them only when the user asks to move on to the commit', async () => {
     const tree = new EditedTree();
     const flow = flowOver(tree, always('implement', 'author-tests', 'validate-tests', 'review'));
     const { storyId } = await flow.startStory(story);
     await flow.submit(storyId, { files: [COVER], conditions: [] });
     tree.edit(COVER);
     await flow.submit(storyId, { summary: 'opened the cover' });
-    tree.edit(COVER_SPEC);
-
-    const written = await flow.submit(storyId, { specFiles: [COVER_SPEC] });
-
-    expect(written.status).toBe('ready-for-commit');
-    expect(written.next).toBe('nothing');
-    expect(written.remainingSteps).toEqual(['validate-tests', 'review']);
-  });
-
-  it('should validate the tests only when the user asks to move on to the commit', async () => {
-    const tree = new EditedTree();
-    const flow = flowOver(tree, always('implement', 'author-tests', 'validate-tests', 'review'));
-    const { storyId } = await flow.startStory(story);
-    await flow.submit(storyId, { files: [COVER], conditions: [] });
-    tree.edit(COVER);
-    await flow.submit(storyId, { summary: 'opened the cover' });
-    tree.edit(COVER_SPEC);
-    await flow.submit(storyId, { specFiles: [COVER_SPEC] });
 
     const advanced = await flow.advanceToCommit(storyId);
+    tree.edit(COVER_SPEC);
+    const written = await flow.submit(storyId, { specFiles: [COVER_SPEC] });
 
     expect(advanced.status).toBe('working');
-    expect(stepOf(advanced)).toBe('validate-tests');
+    expect(stepOf(advanced)).toBe('author-tests');
+    expect(stepOf(written)).toBe('validate-tests');
   });
 
   it('should go straight on to the commit steps when the user asked for it while building', async () => {
@@ -164,9 +151,9 @@ describe('StoryFlow screen checks after a repair', () => {
     await flow.submit(storyId, { files: [COVER, COVER_VIEW], conditions: ['ui'] });
     tree.edit(COVER, COVER_VIEW);
     await flow.submit(storyId, { summary: 'opened the cover' });
+    await flow.advanceToCommit(storyId);
     tree.edit(COVER_SPEC);
     await flow.submit(storyId, { specFiles: [COVER_SPEC] });
-    await flow.advanceToCommit(storyId);
     await flow.submit(storyId, { verdict: 'pass', findings: [], screenshots: ['cover.png'] });
     await flow.submit(storyId, { findings: [{ rule: 'W14', file: COVER, description: 'name hides intent', blocking: true }] });
     return { flow, storyId };
@@ -261,9 +248,9 @@ describe('StoryFlow test author on a repair', () => {
     await flow.submit(storyId, { files: [COVER], conditions: [] });
     tree.edit(COVER);
     await flow.submit(storyId, { summary: 'opened the cover' });
+    await flow.advanceToCommit(storyId);
     tree.edit(COVER_SPEC);
     await flow.submit(storyId, { specFiles: [COVER_SPEC] });
-    await flow.advanceToCommit(storyId);
     return { flow, storyId };
   }
 

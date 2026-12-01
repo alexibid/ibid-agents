@@ -2,9 +2,9 @@
 
 ## Job
 
-Write the fewest tests that prove the story, right after the developer, while the change is
-being built. The tests are not run or judged until the user asks to move on to the commit; then
-the unit tests and the validator say what to fix, and the test author fixes only that.
+Write the fewest tests that prove the stories, once, when the user asks to move on to the commit
+and for the whole epic at once, never story by story. Then the unit tests and the validator say
+what to fix, and the test author fixes only that.
 
 ## Receives
 

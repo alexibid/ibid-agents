@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AgentRunFlow } from './agent-run-flow.js';
+import { conversationFields, conversationOf, type ConversationClient } from '../backlog/conversation.js';
 import { verifyGithubIssues } from './github-link.js';
 
 export interface AgentStartAttempt {
@@ -8,11 +9,18 @@ export interface AgentStartAttempt {
   readonly request: string;
   readonly issue: string;
   readonly epic: string;
+  readonly client?: ConversationClient;
+  readonly conversationId?: string;
 }
 
 export type BeforeAgentStart = (attempt: AgentStartAttempt) => Promise<void>;
 
 const optionalIssueUrl = z.union([z.literal(''), z.url()]).default('');
+
+function conversationFrom(client: ConversationClient, conversationId: string) {
+  const conversation = conversationOf(client, conversationId);
+  return conversation === undefined ? {} : { conversation };
+}
 
 function answer(found: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(found, null, 2) }] };
@@ -25,13 +33,13 @@ function refusal(error: unknown) {
 
 export async function startAgentRun(
   flow: AgentRunFlow,
-  { agent, request, issue, epic }: AgentStartAttempt,
+  { agent, request, issue, epic, client = 'claude', conversationId = '' }: AgentStartAttempt,
   beforeStart?: BeforeAgentStart,
 ) {
   return Promise.resolve()
     .then(() => beforeStart?.({ agent, request, issue, epic }))
     .then(() => verifyGithubIssues([issue, epic]))
-    .then(() => flow.start(agent, request, { issue, epic }))
+    .then(() => flow.start(agent, request, { issue, epic, ...conversationFrom(client, conversationId) }))
     .then(answer, refusal);
 }
 
@@ -46,10 +54,10 @@ export function registerAgentRunTools(server: McpServer, flow: AgentRunFlow, bef
         request: z.string().describe("The user's request, in their words"),
         issue: optionalIssueUrl.describe('Optional GitHub issue URL of the task or decision this run executes'),
         epic: optionalIssueUrl.describe('Optional GitHub issue URL of the parent epic'),
+        ...conversationFields,
       },
     },
-    async ({ agent, request, issue, epic }) =>
-      startAgentRun(flow, { agent, request, issue, epic }, beforeStart),
+    async (attempt) => startAgentRun(flow, attempt, beforeStart),
   );
 
   server.registerTool(

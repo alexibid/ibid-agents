@@ -1,10 +1,12 @@
 import { Annotation } from '@langchain/langgraph';
+import type { Conversation } from '../backlog/conversation.js';
 
 export type RunStatus = 'working' | 'finished' | 'needs-user' | 'abandoned';
 
 export interface RunOrigin {
   readonly issue: string;
   readonly epic: string;
+  readonly conversation?: Conversation;
 }
 
 export interface RunFollowUp {

@@ -3,7 +3,7 @@
 ## Job
 
 Make exactly the change the user asked for, as the plan describes it. Nothing more, nothing
-invented. The test author writes the tests for it right after.
+invented. The tests are written later, once, when the user asks to commit.
 
 ## Receives
 
@@ -78,6 +78,5 @@ and the story waits for the user:
 
 ## Verified by
 
-The flow engine compares the changed files with the plan, hands the change to the test author,
-then builds and lints it. Rule checks, unit tests and every agent that judges the change run only
-when the user asks to move on to the commit. Any failure comes back with the exact output.
+The flow engine compares the changed files with the plan, then builds and lints it. Test authoring, rule checks, unit tests and every agent that judges the
+change run only when the user asks to move on to the commit. Any failure comes back with the exact output.

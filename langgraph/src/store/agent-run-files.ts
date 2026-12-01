@@ -14,6 +14,7 @@ const CHANGE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   write: ['content'],
   images: ['images'],
   'prepare-files': ['files'],
+  replace: ['replacedFiles'],
 };
 
 export function latestAgentRunFiles(stateFile: string, workspaceRoot: string): AgentRunFiles[] {

@@ -55,6 +55,15 @@ and comes back as a warning.
 - The snapshot changes only inside a story; the brief says why and which pages change.
 - Routes come from the snapshot at bootstrap. Never rebuild `router.config` at runtime.
 
+## Feature pictures
+
+- Sources live in `apps/ibid-website/public/images`, are WebP (not AVIF) and measure at least
+  1131 by 2208 pixels.
+- The export writes smaller variants named `<source>-<width>x<height>.webp` and never rewrites one
+  that exists: after a source is replaced under the same name, its old variants are outdated.
+- A replacement shows the same screen, view, language and data, and is approved before it is
+  published.
+
 ## Configurations
 
 - `production` is the published build and `development` the local one. There is no separate

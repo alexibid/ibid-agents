@@ -206,9 +206,9 @@ describe('StoryFlow attempts visibility and hold journal sync', () => {
     await flow.submit(storyId, { files: [COVER], conditions: [] });
     tree.changed = [COVER];
     await flow.submit(storyId, { summary: 'opened the cover' });
+    await flow.advanceToCommit(storyId);
     tree.changed = [COVER, COVER_SPEC];
     await flow.submit(storyId, { specFiles: [COVER_SPEC] });
-    await flow.advanceToCommit(storyId);
 
     const failedOnce = await flow.submit(storyId, {
       criteria: [{ criterion: 'The cover opens', test: 'missing assertion', proven: false }],

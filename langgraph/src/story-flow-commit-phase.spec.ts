@@ -102,9 +102,9 @@ describe('StoryFlow commit phase stays in commit and never stops on MAX_ATTEMPTS
     await flow.submit(storyId, { files: [COVER], conditions: [] });
     tree.edit(COVER);
     await flow.submit(storyId, { summary: 'opened the cover' });
+    await flow.advanceToCommit(storyId);
     tree.edit(COVER_SPEC);
     await flow.submit(storyId, { specFiles: [COVER_SPEC] });
-    await flow.advanceToCommit(storyId);
     await flow.submit(storyId, { criteria: [{ criterion: 'The cover opens', test: 'opens the cover', proven: true }] });
     await flow.submit(storyId, { findings: [{ rule: 'W63', file: COVER, description: 'duplicated', blocking: true }] });
     tree.edit(COVER);
@@ -123,9 +123,9 @@ describe('StoryFlow commit phase stays in commit and never stops on MAX_ATTEMPTS
     await flow.submit(storyId, { files: [COVER], conditions: [] });
     tree.edit(COVER);
     await flow.submit(storyId, { summary: 'opened the cover' });
+    await flow.advanceToCommit(storyId);
     tree.edit(COVER_SPEC);
     await flow.submit(storyId, { specFiles: [COVER_SPEC] });
-    await flow.advanceToCommit(storyId);
 
     const held = await flow.holdForCommit(storyId);
     const again = await flow.advanceToCommit(storyId);
@@ -144,9 +144,9 @@ describe('StoryFlow commit phase stays in commit and never stops on MAX_ATTEMPTS
     await flow.submit(storyId, { files: [COVER, COVER_VIEW], conditions: ['ui'] });
     tree.edit(COVER, COVER_VIEW);
     await flow.submit(storyId, { summary: 'opened the cover' });
+    await flow.advanceToCommit(storyId);
     tree.edit(COVER_SPEC);
     await flow.submit(storyId, { specFiles: [COVER_SPEC] });
-    await flow.advanceToCommit(storyId);
     await flow.submit(storyId, { criteria: [{ criterion: 'The cover opens', test: 'opens the cover', proven: true }] });
 
     for (const attempt of [1, 2, 3, 4]) {
@@ -178,9 +178,9 @@ describe('StoryFlow commit phase stays in commit and never stops on MAX_ATTEMPTS
     await flow.submit(storyId, { files: [COVER], conditions: [] });
     tree.edit(COVER);
     await flow.submit(storyId, { summary: 'opened the cover' });
+    await flow.advanceToCommit(storyId);
     tree.edit(COVER_SPEC);
     await flow.submit(storyId, { specFiles: [COVER_SPEC] });
-    await flow.advanceToCommit(storyId);
 
     for (const attempt of [1, 2, 3, 4]) {
       const invalid = await flow.submit(storyId, { criteria: [{ criterion: 'The cover opens', test: `gap ${attempt}`, proven: false }] });
@@ -231,9 +231,9 @@ describe('StoryFlow commit phase stays in commit and never stops on MAX_ATTEMPTS
     await flow.submit(storyId, { files: [COVER], conditions: [] });
     tree.edit(COVER);
     await flow.submit(storyId, { summary: 'opened the cover' });
+    await flow.advanceToCommit(storyId);
     tree.edit(COVER_SPEC);
     await flow.submit(storyId, { specFiles: [COVER_SPEC] });
-    await flow.advanceToCommit(storyId);
     await flow.submit(storyId, { criteria: [{ criterion: 'The cover opens', test: 'opens', proven: true }] });
 
     const asked = await flow.submit(storyId, { findings: [], questions: ['Should W14 apply to legacy helper?'] });

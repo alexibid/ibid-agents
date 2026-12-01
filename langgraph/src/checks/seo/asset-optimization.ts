@@ -1,6 +1,7 @@
 import { attributeOf, hasAttribute, linksWithRel, tagsNamed, type HtmlDocument, type HtmlTag } from './html-tags.js';
 import type { SeoIssue } from './seo-audit-contract.js';
 import { blocking, warning } from './seo-rules.js';
+import { mostTagsOnOneViewport } from './viewport-overlap.js';
 
 export interface HtmlFile {
   readonly filePath: string;
@@ -21,9 +22,10 @@ function builtPageAssets({ filePath, document }: HtmlFile): SeoIssue[] {
   const nonCritical = preloads.filter((tag) => !CRITICAL_PRELOADS.has(attributeOf(tag, 'as').toLowerCase()));
   const images = preloads.filter((tag) => attributeOf(tag, 'as').toLowerCase() === 'image');
   const lowPriorityImages = images.filter((tag) => attributeOf(tag, 'fetchpriority').toLowerCase() !== 'high');
+  const sharedViewport = mostTagsOnOneViewport(images);
   return [
     ...nonCritical.map((tag) => blocking('SEO02', filePath, `Preload of a non-critical resource: ${describe(tag)}.`)),
-    ...(images.length > 1 ? [blocking('SEO02', filePath, `${images.length} image preloads; only the LCP image may be preloaded.`)] : []),
+    ...(sharedViewport > 1 ? [blocking('SEO02', filePath, `${sharedViewport} image preloads; only the LCP image may be preloaded per viewport.`)] : []),
     ...lowPriorityImages.map((tag) => warning('SEO02', filePath, `Image preload without fetchpriority="high": ${describe(tag)}.`)),
     ...missingAlt(filePath, tagsNamed(document, 'img')),
   ];

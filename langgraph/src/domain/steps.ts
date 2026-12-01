@@ -1,8 +1,8 @@
 export const STEP_ORDER = [
   'implement',
-  'author-tests',
   'build',
   'lint',
+  'author-tests',
   'rule-checks',
   'seo-audit',
   'unit-tests',
@@ -49,6 +49,7 @@ const STEP_OWNERS: Readonly<Record<StepName, string>> = {
 const REPAIR_STEP: StepName = 'implement';
 
 const COMMIT_GATE: ReadonlySet<StepName> = new Set([
+  'author-tests',
   'build',
   'lint',
   'rule-checks',

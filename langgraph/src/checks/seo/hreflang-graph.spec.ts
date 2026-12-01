@@ -26,4 +26,20 @@ describe('validateHreflangGraph', () => {
       'WARN SEO06',
     ]);
   });
+
+  it('should take the canonical of "/" as the page itself', () => {
+    const root = { ...mockPage(englishCareer), route: '/' };
+
+    const messages = validateHreflangGraph([root, mockPage(englishCareer), mockPage(portugueseCareer)]).map(({ message }) => message);
+
+    expect(messages).not.toContain('The hreflang alternates do not include the page itself.');
+  });
+
+  it('should still block any other route whose alternates only include its canonical', () => {
+    const copy = { ...mockPage(englishCareer), route: '/en/copy' };
+
+    const messages = validateHreflangGraph([copy, mockPage(englishCareer), mockPage(portugueseCareer)]).map(({ message }) => message);
+
+    expect(messages).toContain('The hreflang alternates do not include the page itself.');
+  });
 });

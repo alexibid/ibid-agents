@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { readHtml } from './html-tags.js';
 import { inspectMetadata } from './inspect-metadata.js';
 import { mockPage, rulesFound } from './seo-page.mock.js';
-import { brokenSocialHead, crowdedHints, englishCareer } from './seo-pages.mock.js';
+import { brokenSocialHead, crowdedHints, englishCareer, imagePreloadPair } from './seo-pages.mock.js';
 
 describe('inspectMetadata', () => {
   it('should find nothing on a page that follows every rule', () => {
@@ -24,5 +25,17 @@ describe('inspectMetadata', () => {
     const issues = inspectMetadata(mockPage(englishCareer), 'always');
 
     expect(new Set(rulesFound(issues))).toEqual(new Set(['BLOCK SEO11']));
+  });
+
+  it('should accept fetchpriority high on image preloads with exclusive media', () => {
+    const page = { route: '/en', filePath: 'a.html', document: readHtml(imagePreloadPair(' media="(max-width: 767px)"', ' media="(min-width: 768px)"')) };
+
+    expect(rulesFound(inspectMetadata(page, 'never')).filter((rule) => rule.endsWith('SEO03'))).toEqual([]);
+  });
+
+  it('should block fetchpriority high on image preloads that share a viewport', () => {
+    const page = { route: '/en', filePath: 'a.html', document: readHtml(imagePreloadPair(' media="(max-width: 800px)"', ' media="(min-width: 768px)"')) };
+
+    expect(rulesFound(inspectMetadata(page, 'never')).filter((rule) => rule.endsWith('SEO03'))).toEqual(['BLOCK SEO03']);
   });
 });

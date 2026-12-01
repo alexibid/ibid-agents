@@ -2,9 +2,11 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { StoryOrigin } from '../flow/state.js';
 import { isObject, numberIn, objectIn, textIn } from '../usage/json-reading.js';
+import type { Conversation } from './conversation.js';
 import {
   ALL_STATUS_LABELS,
   EPIC_IN_PROGRESS,
+  LEGACY_STATUS_LABEL_NAMES,
   STATUS_MARKER,
   labelOf,
   statusCommentOf,
@@ -52,7 +54,7 @@ export class GithubIssueSync implements IssueSync {
   async show(origin: StoryOrigin, stage: IssueStage): Promise<GithubSync> {
     return this.synced(origin, async (story) => {
       await this.labelStage(story, stage);
-      await this.writeStatusComment(story, stage);
+      await this.writeStatusComment(story, stage, origin.conversation);
       const epic = addressOf(origin.epic);
       if (epic !== undefined && stage !== 'stopped') {
         await this.addLabel(epic, EPIC_IN_PROGRESS);
@@ -64,7 +66,7 @@ export class GithubIssueSync implements IssueSync {
   async closeBuilt(origin: StoryOrigin, stage: 'ready-for-commit' | 'awaiting-commit'): Promise<GithubSync> {
     return this.synced(origin, async (story) => {
       await this.labelStage(story, stage);
-      await this.writeStatusComment(story, stage);
+      await this.writeStatusComment(story, stage, origin.conversation);
       await this.gh(['issue', 'close', story.number, '-R', story.repository, '--reason', 'completed']);
       await this.closeSubIssues(story);
       const epic = addressOf(origin.epic);
@@ -103,7 +105,7 @@ export class GithubIssueSync implements IssueSync {
     await this.prepareLabels(issue.repository);
     const wanted = labelOf(stage);
     const current = labelsIn(JSON.parse(await this.gh(['api', apiPathOf(issue)])));
-    const stale = ALL_STATUS_LABELS.map(({ name }) => name).filter((name) => current.includes(name) && name !== nameOf(wanted));
+    const stale = [...ALL_STATUS_LABELS.map(({ name }) => name), ...LEGACY_STATUS_LABEL_NAMES].filter((name) => current.includes(name) && name !== nameOf(wanted));
     const edits = [
       ...(wanted !== 'none' && !current.includes(wanted.name) ? ['--add-label', wanted.name] : []),
       ...(stale.length > 0 ? ['--remove-label', stale.join(',')] : []),
@@ -118,8 +120,8 @@ export class GithubIssueSync implements IssueSync {
     await this.gh(['issue', 'edit', issue.number, '-R', issue.repository, '--add-label', label.name]);
   }
 
-  private async writeStatusComment(issue: IssueAddress, stage: IssueStage): Promise<void> {
-    const body = statusCommentOf(stage, this.now());
+  private async writeStatusComment(issue: IssueAddress, stage: IssueStage, conversation?: Conversation): Promise<void> {
+    const body = statusCommentOf(stage, this.now(), conversation);
     const comments: unknown = JSON.parse(await this.gh(['api', `${apiPathOf(issue)}/comments?per_page=100`]));
     const existing = (Array.isArray(comments) ? comments : []).find(
       (comment: unknown) => isObject(comment) && textIn(comment, 'body').includes(STATUS_MARKER),

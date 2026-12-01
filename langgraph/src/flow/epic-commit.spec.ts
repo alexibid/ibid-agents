@@ -11,7 +11,7 @@ import type { ProjectSheet } from '../domain/sheet.js';
 import { StoryFlow, StoryNotCommittedError } from '../story-flow.js';
 import { EpicNotReadyError } from './epic-commit.js';
 import { buildFlowGraph } from './graph.js';
-import { CHECK_UNCHANGED, ONLY_TESTS_CHANGED, VALIDATION_KEPT } from './repeat-skips.js';
+import { CHECK_UNCHANGED, ONLY_TESTS_CHANGED, TESTS_KEPT, VALIDATION_KEPT } from './repeat-skips.js';
 
 const EPIC = 'https://github.com/demo/site/issues/78';
 const ISSUE_1 = 'https://github.com/demo/site/issues/80';
@@ -115,12 +115,15 @@ describe('StoryFlow epic commit', () => {
     await flow.submit(storyId, { files: [files[0]], conditions: [] });
     tree.edit(files[0]);
     await flow.submit(storyId, { summary: title });
-    tree.edit(files[1]);
-    await flow.submit(storyId, { specFiles: [files[1]] });
     return storyId;
   }
 
-  it('should run validate-tests and review once for all ready-for-commit stories while skipping unfinished building stories', async () => {
+  async function writeEpicTests(storyId: string): Promise<void> {
+    tree.edit(SPEC_1, SPEC_2);
+    await flow.submit(storyId, { specFiles: [SPEC_1, SPEC_2] });
+  }
+
+  it('should write and validate the tests and review once for all ready-for-commit stories while skipping unfinished building stories', async () => {
     const s1 = await buildReadyStory(ISSUE_1, 'Form fields', 'Fields validate input', [TS_1, SPEC_1]);
     const s2 = await buildReadyStory(ISSUE_2, 'Feedback banner', 'Banner announces submission', [TS_2, SPEC_2]);
     const { storyId: s3 } = await flow.startStory(
@@ -132,9 +135,11 @@ describe('StoryFlow epic commit', () => {
     const epicRun = await flow.advanceEpicToCommit(EPIC, [s1, s2, s3]);
 
     expect(epicRun.epicMembers).toEqual([s1, s2]);
-    expect(epicRun.next === 'nothing' ? '' : epicRun.next.step).toBe('validate-tests');
+    expect(epicRun.next === 'nothing' ? '' : epicRun.next.step).toBe('author-tests');
     expect(epicRun.next === 'nothing' ? [] : epicRun.next.story.criteria).toEqual(['Fields validate input', 'Banner announces submission']);
-    expect(epicRun.files).toEqual([TS_1, TS_2, SPEC_1, SPEC_2]);
+    expect(epicRun.files).toEqual([TS_1, TS_2]);
+
+    await writeEpicTests(epicRun.storyId);
 
     await flow.submit(epicRun.storyId, {
       criteria: [
@@ -160,6 +165,7 @@ describe('StoryFlow epic commit', () => {
     tree.edit(QUICK_SCSS);
 
     const epicRun = await flow.advanceEpicToCommit(EPIC, [s1, s2]);
+    await writeEpicTests(epicRun.storyId);
     await flow.submit(epicRun.storyId, {
       criteria: [
         { criterion: 'Fields validate input', test: 'validates', proven: true },
@@ -189,9 +195,9 @@ describe('StoryFlow epic commit', () => {
     await flow.submit(s1, { files: [TS_1], conditions: [] });
     tree.edit(TS_1);
     await flow.submit(s1, { summary: 'done' });
+    await flow.advanceToCommit(s1);
     tree.edit(SPEC_1);
     await flow.submit(s1, { specFiles: [SPEC_1] });
-    await flow.advanceToCommit(s1);
     const s2 = await buildReadyStory(ISSUE_2, 'Second', 'Second criterion', [TS_2, SPEC_2]);
 
     const epicRun = await flow.advanceEpicToCommit(EPIC, [s1, s2]);
@@ -204,6 +210,7 @@ describe('StoryFlow epic commit', () => {
     const s2 = await buildReadyStory(ISSUE_2, 'Feedback banner', 'Banner announces submission', [TS_2, SPEC_2]);
     tree.edit(QUICK_SCSS);
     const epicRun = await flow.advanceEpicToCommit(EPIC, [s1, s2]);
+    await writeEpicTests(epicRun.storyId);
     await flow.submit(epicRun.storyId, {
       criteria: [
         { criterion: 'Fields validate input', test: 'validates', proven: true },
@@ -237,9 +244,10 @@ describe('StoryFlow epic commit', () => {
       expect(afterE2eFix.status).toBe('working');
       expect(afterE2eFix.phase).toBe('commit');
       expect(afterE2eFix.next === 'nothing' ? '' : afterE2eFix.next.step).toBe('browser-qa');
-      expect(afterE2eFix.history.slice(-4).map(({ step, details }) => [step, details])).toEqual([
+      expect(afterE2eFix.history.slice(-5).map(({ step, details }) => [step, details])).toEqual([
         ['build', [ONLY_TESTS_CHANGED]],
         ['lint', []],
+        ['author-tests', [TESTS_KEPT]],
         ['unit-tests', [CHECK_UNCHANGED]],
         ['validate-tests', [VALIDATION_KEPT]],
       ]);

@@ -33,6 +33,7 @@ export interface BoardEpic {
 const STAGE_PREFIX = 'status: ';
 const DONE_STAGES = new Set(['pronta para commit', 'a verificar', 'à espera do commit']);
 const STAGE_NAMES: Readonly<Record<string, string>> = {
+  working: 'a trabalhar',
   building: 'a construir',
   'ready for commit': 'pronta para commit',
   verifying: 'a verificar',
