@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MonitorGateway } from './application/monitor-gateway';
 import { LimitsStore } from './application/records-stores';
 import { menuBarTextOf } from './domain/menu-bar';
+import { ExternalLinks } from './infrastructure/external-links';
 import { MenuBar } from './infrastructure/menu-bar';
 import { EngineStrip } from './ui/organisms/engine-strip';
 import { LimitsStrip } from './ui/organisms/limits-strip';
@@ -30,6 +31,7 @@ export class App {
 
   constructor() {
     const limits = inject(LimitsStore).limits;
+    inject(ExternalLinks).openInTheSystemBrowser();
     const menuBar = inject(MenuBar);
     effect(() => menuBar.show(menuBarTextOf(limits())));
   }

@@ -74,7 +74,7 @@ export function registerStoryTools(
           .describe('Work outside this story worth doing later, such as a stale document; the project manager files it'),
       },
     },
-    async ({ storyId, ...plan }) => storyFlow.submit(storyId, plan).then(answer, refusal),
+    async ({ storyId, ...plan }) => storyFlow.submit(storyId, plan).then(slimReport).then(compactText, refusal),
   );
 
   server.registerTool(
@@ -87,7 +87,7 @@ export function registerStoryTools(
         handBack: z.record(z.string(), z.unknown()).describe('The evidence the current instruction asked for'),
       },
     },
-    async ({ storyId, handBack }) => storyFlow.submit(storyId, handBack).then(answer, refusal),
+    async ({ storyId, handBack }) => storyFlow.submit(storyId, handBack).then(slimReport).then(compactText, refusal),
   );
 
   server.registerTool(
@@ -277,6 +277,14 @@ async function epicOf(origin: StoryOrigin, epics: EpicProgressReader): Promise<E
     return 'no epic';
   }
   return epics.progressOf(origin.epic).catch(() => 'unreadable' as const);
+}
+
+function slimReport(report: StoryReport): StoryReport {
+  return report.history.length <= 3 ? report : { ...report, history: report.history.slice(-3) };
+}
+
+function compactText(value: unknown) {
+  return { content: [{ type: 'text' as const, text: JSON.stringify(value) }] };
 }
 
 function text(value: unknown) {

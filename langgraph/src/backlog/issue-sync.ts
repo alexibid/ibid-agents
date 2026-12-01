@@ -5,7 +5,7 @@ import { isObject, numberIn, objectIn, textIn } from '../usage/json-reading.js';
 import type { Conversation } from './conversation.js';
 import {
   ALL_STATUS_LABELS,
-  EPIC_IN_PROGRESS,
+  WORKING_LABEL,
   LEGACY_STATUS_LABEL_NAMES,
   STATUS_MARKER,
   labelOf,
@@ -55,9 +55,12 @@ export class GithubIssueSync implements IssueSync {
     return this.synced(origin, async (story) => {
       await this.labelStage(story, stage);
       await this.writeStatusComment(story, stage, origin.conversation);
+      if (stage === 'building') {
+        await this.labelOpenSubIssues(story);
+      }
       const epic = addressOf(origin.epic);
       if (epic !== undefined && stage !== 'stopped') {
-        await this.addLabel(epic, EPIC_IN_PROGRESS);
+        await this.addLabel(epic, WORKING_LABEL);
       }
       return `issue #${story.number} shows "${stage}"`;
     });
@@ -71,7 +74,7 @@ export class GithubIssueSync implements IssueSync {
       await this.closeSubIssues(story);
       const epic = addressOf(origin.epic);
       if (epic !== undefined) {
-        await this.addLabel(epic, EPIC_IN_PROGRESS);
+        await this.addLabel(epic, WORKING_LABEL);
       }
       return `issue #${story.number} closed (${stage})`;
     });
@@ -134,6 +137,21 @@ export class GithubIssueSync implements IssueSync {
     await this.gh(['issue', 'comment', issue.number, '-R', issue.repository, '--body', body]);
   }
 
+  private async labelOpenSubIssues(story: IssueAddress): Promise<void> {
+    for (const number of await this.openSubIssueNumbers(story)) {
+      await this.addLabel({ repository: story.repository, number: String(number) }, WORKING_LABEL);
+    }
+  }
+
+  private async openSubIssueNumbers(story: IssueAddress): Promise<number[]> {
+    const raw = await this.gh(['api', `${apiPathOf(story)}/sub_issues?per_page=100`]);
+    const items: unknown = raw.trim() === '' ? [] : JSON.parse(raw);
+    return (Array.isArray(items) ? items : [])
+      .filter((sub) => isObject(sub) && textIn(sub, 'state').toLowerCase() === 'open')
+      .map((sub) => numberIn(asObject(sub), 'number'))
+      .filter((number) => number > 0);
+  }
+
   private async closeSubIssues(story: IssueAddress): Promise<void> {
     const raw = await this.gh(['api', `${apiPathOf(story)}/sub_issues?per_page=100`]);
     if (raw.trim() === '') {
@@ -165,7 +183,7 @@ export class GithubIssueSync implements IssueSync {
     if (this.preparedRepositories.has(repository)) {
       return;
     }
-    for (const label of [...ALL_STATUS_LABELS, EPIC_IN_PROGRESS]) {
+    for (const label of [...ALL_STATUS_LABELS, WORKING_LABEL]) {
       await this.gh(['label', 'create', label.name, '-R', repository, '--color', label.color, '--description', label.description, '--force']);
     }
     this.preparedRepositories.add(repository);

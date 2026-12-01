@@ -2,10 +2,11 @@ import { END, START, StateGraph, interrupt, type BaseCheckpointSaver, type LangG
 import { z } from 'zod';
 import type { ChangeTracker, ChangedFile, Fingerprint } from '../checks/workspace-changes.js';
 import type { ActiveStories } from '../domain/concurrent-stories.js';
-import { judgePlan, stepQueue, type Plan } from '../domain/plan.js';
+import { judgePlan, stepQueue, withInferredConditions, type Plan } from '../domain/plan.js';
 import type { ProjectSheet } from '../domain/sheet.js';
 import { CONDITIONS, STEP_ORDER, isCommitGateStep, kindOf, possibleRepairStepsFor, type StepName } from '../domain/steps.js';
 import { followUpsIn } from '../domain/follow-ups.js';
+import { createLocalLlmClient, type LocalLlmClient } from '../local/local-llm.js';
 import type { SheetSource } from '../sheets/sheet-reader.js';
 import { commandStep } from './command-step.js';
 import {
@@ -49,10 +50,16 @@ export interface FlowDependencies {
   readonly contractsDirectory: string;
   readonly changesOf: (sheet: ProjectSheet) => ChangeTracker;
   readonly activeStories: ActiveStories;
+  readonly localLlm?: LocalLlmClient;
 }
+
+const LocalCommitLinesSchema = z.object({
+  commitLines: z.array(z.object({ repository: z.string().min(1), line: z.string().min(1) })).min(1),
+});
 
 export function buildFlowGraph(dependencies: FlowDependencies, checkpointer?: BaseCheckpointSaver) {
   const { workspaceRoot, sheets, contractsDirectory, changesOf, activeStories } = dependencies;
+  const localLlm = dependencies.localLlm ?? createLocalLlmClient();
 
   function scopeOf(state: FlowStateValue, config: LangGraphRunnableConfig, extraOwn: readonly string[] = []): ChangeScope {
     return {
@@ -91,7 +98,8 @@ export function buildFlowGraph(dependencies: FlowDependencies, checkpointer?: Ba
     if (!parsed.success) {
       return rejectedPlan(parsed.error.issues.map((issue) => `Plan field "${issue.path.join('.')}": ${issue.message}`));
     }
-    const { followUps, ...plan }: Plan & { followUps: string[] } = parsed.data;
+    const { followUps, ...rawPlan }: Plan & { followUps: string[] } = parsed.data;
+    const plan = withInferredConditions(rawPlan, state.sheet);
     const verdict = judgePlan(plan, state.sheet);
     if (!verdict.accepted) {
       return rejectedPlan(verdict.problems);
@@ -132,7 +140,7 @@ export function buildFlowGraph(dependencies: FlowDependencies, checkpointer?: Ba
     }
     if (kindOf(step) === 'command') {
       const changedSincePass = await changedProjectFilesSince(state.lastPasses[step], scopeOf(state, config));
-      const options = { workspaceRoot, ...(changedSincePass !== undefined ? { changedSincePass } : {}) };
+      const options = { workspaceRoot, localLlm, ...(changedSincePass !== undefined ? { changedSincePass } : {}) };
       return { result: await commandStep(step, state, options), followUps: [], specFiles: [], skipped: false };
     }
     const since = step === 'implement' ? (state.implementBaseline ?? state.baseline) : state.baseline;
@@ -142,6 +150,12 @@ export function buildFlowGraph(dependencies: FlowDependencies, checkpointer?: Ba
     }
     if (kindOf(step) === 'seo-audit') {
       return { ...(await seoAuditStep(changedFiles, { workspaceRoot, sheet: state.sheet })), specFiles: [], skipped: false };
+    }
+    if (step === 'final-verification' && !state.localFallbacks['final-verification']) {
+      const localResult = await tryLocalFinalVerification(state, changedFiles);
+      if (localResult !== undefined) {
+        return { result: localResult, followUps: [], specFiles: [], skipped: false };
+      }
     }
     const changedValidation = step === 'validate-tests' ? await changedValidationFilesSince(state.lastPasses[step], scopeOf(state, config)) : [];
     const evidence: unknown = interrupt(stepInstruction(step, state, changedValidation));
@@ -168,6 +182,26 @@ export function buildFlowGraph(dependencies: FlowDependencies, checkpointer?: Ba
       return skipReasonFor(step, { projectChanged: [], storyChanged: [], sheet: state.sheet });
     }
     return skipReasonFor(step, await stepChangesSince(lastPass, scope));
+  }
+
+  async function tryLocalFinalVerification(
+    state: FlowStateValue,
+    changedFiles: readonly ChangedFile[],
+  ): Promise<StepResult | undefined> {
+    const repositories = [...new Set(changedFiles.map(({ repository }) => repository))];
+    if (repositories.length === 0) {
+      return undefined;
+    }
+    const localAttempt = await localLlm.invokeStructured(
+      LocalCommitLinesSchema,
+      'Generate one Conventional Commit line (type(scope): subject in lowercase, <=100 chars, no trailing period) per repository. Return strict JSON only.',
+      JSON.stringify({ project: state.story.project, brief: state.plan.brief, repositories }),
+    );
+    if (!localAttempt.ok) {
+      return undefined;
+    }
+    const verified = await verifyHandover(localAttempt.data, changedFiles, workspaceRoot);
+    return verified.passed ? verified : undefined;
   }
 
   async function judgedHandBack(

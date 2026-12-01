@@ -75,10 +75,12 @@ Every request is validated for how its product is found before the epic is draft
 - Never mention agents, skills (such as `/solution-architect`), LangGraph, or why a person rather than an agent must do a task (such as "Only you can do this because it touches git/credentials") anywhere in an issue title, body or comment. Describe only the work itself.
 - The backlog lives in the flow engine database, never in a file. The draft is handed back to
   the flow engine, which keeps it; `read_backlog` reads it back. Until the user approves, the text lives
-  only there. Once an issue is on GitHub, GitHub is the truth and the backlog keeps its link.
+  only there. The backlog database stays the source of truth after publishing: it keeps each item's link, whether it is open or closed, and its stage, and the board reads them from there. GitHub is a mirror the engine keeps in step.
 - Issue type and labels come from the backlog (`issueType`, `labels`), never chosen by hand.
-- Never create or edit an issue before the user approves its exact text. Creating an
-  issue publishes it; a public repository makes it visible to everyone.
+- Never create an issue, or rewrite the text of one, before the user approves its exact text. Creating an
+  issue publishes it; a public repository makes it visible to everyone. Closing the issues of work that is
+  done, and their status labels and comments, needs no approval: the project manager is authorised to do it
+  and does it as soon as the work is done, in the database first and then on GitHub.
 - Every story that will run in the flow engine has its own issue, a sub-issue of its epic, before it starts. Work with no epic goes under the standing `Maintenance of <project>` epic.
 - A story's issue and its tasks are closed automatically as soon as the story reaches `ready-for-commit` or `awaiting-commit`. A pure non-code design or decision task completed by `/solution-architect` has no commit, so it must be closed immediately once settled (via `/issue-review` when only closing the decision issue or duplicates, or via `/project-manager` in `closedIssues` when criteria or backlog items also change), never left open until the end of the epic. The epic stays open (`status: in progress`) until the user has made the commit of the epic; `confirm_epic_commit` (and the monitor) closes the epic once its last sub-issue is closed and no file of its stories is left uncommitted. For finished code stories and epics, follow-ups and post-commit issue closure run only after the user commits and `confirm_commit` / `confirm_epic_commit` confirms it.
 - Agent runs (`start_agent_run` / `submit_agent_step`, such as `/quick-change`) keep GitHub true too: the engine labels the run's issue and the issues named in its request when the run starts, blocks, stops or finishes, and closes the run's own issue (and its sub-issues) when it finishes. Pass `issue` and `epic` when starting a run so the card and the epic follow it.

@@ -54,6 +54,11 @@ export const FlowState = Annotation.Root({
     reducer: (previous, next) => [...previous, ...next],
     default: () => [],
   }),
+  compressedContext: Annotation<string>({ reducer: (_previous, next) => next, default: () => '' }),
+  localFallbacks: Annotation<Readonly<Record<string, boolean>>>({
+    reducer: (previous, next) => ({ ...previous, ...next }),
+    default: () => ({}),
+  }),
 });
 
 export type FlowStateValue = typeof FlowState.State;

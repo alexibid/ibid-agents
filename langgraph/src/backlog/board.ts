@@ -1,4 +1,5 @@
 import type { StoredEpic, StoredItem } from './backlog-archive.js';
+import { conversationNameOf, conversationUrlOf, type Conversation } from './conversation.js';
 
 export type CardState = 'open' | 'closed' | 'draft';
 
@@ -9,6 +10,16 @@ export interface IssueState {
 
 export type IssueStates = ReadonlyMap<string, IssueState>;
 
+export type IssueConversations = ReadonlyMap<string, Conversation>;
+
+export interface BoardConversation {
+  readonly name: string;
+  readonly id: string;
+  readonly url: string;
+}
+
+const NO_CONVERSATION: BoardConversation = { name: '', id: '', url: '' };
+
 export interface BoardCard {
   readonly key: string;
   readonly kind: StoredItem['kind'];
@@ -17,6 +28,7 @@ export interface BoardCard {
   readonly url: string;
   readonly state: CardState;
   readonly stage: string;
+  readonly conversation: BoardConversation;
   readonly tasks: readonly BoardCard[];
 }
 
@@ -30,7 +42,6 @@ export interface BoardEpic {
   readonly stories: readonly BoardCard[];
 }
 
-const STAGE_PREFIX = 'status: ';
 const DONE_STAGES = new Set(['pronta para commit', 'a verificar', 'à espera do commit']);
 const STAGE_NAMES: Readonly<Record<string, string>> = {
   working: 'a trabalhar',
@@ -42,26 +53,30 @@ const STAGE_NAMES: Readonly<Record<string, string>> = {
   'in progress': 'em curso',
 };
 
-export function boardOf(epics: readonly StoredEpic[], states: IssueStates): BoardEpic[] {
-  return epics.flatMap((epic) => boardEpicOf(epic, states)).sort(openFirst);
+export function boardOf(epics: readonly StoredEpic[], conversations: IssueConversations = new Map()): BoardEpic[] {
+  return epics.flatMap((epic) => boardEpicOf(epic, conversations)).sort(openFirst);
 }
 
-function boardEpicOf(epic: StoredEpic, states: IssueStates): BoardEpic[] {
+function boardEpicOf(epic: StoredEpic, conversations: IssueConversations): BoardEpic[] {
   const head = epic.items.find((item) => item.kind === 'epic');
   if (head === undefined) {
     return [];
   }
-  const cardOf = (item: StoredItem): BoardCard => ({
+  const cardOf = (item: StoredItem, inherited: BoardConversation = NO_CONVERSATION): BoardCard => {
+    const conversation = conversationOf(item, conversations, inherited);
+    return {
     key: item.key,
     kind: item.kind,
     title: item.title,
     size: item.size,
     url: item.issueUrl,
-    state: stateOf(item, states),
-    stage: stageOf(item, states),
-    tasks: epic.items.filter((child) => child.parent === item.key && child.kind === 'task').map(cardOf),
-  });
-  const stories = epic.items.filter((item) => item.parent === head.key).map(cardOf);
+    state: stateOf(item),
+    stage: stageOf(item),
+    conversation,
+    tasks: epic.items.filter((child) => child.parent === item.key && child.kind === 'task').map((child) => cardOf(child, conversation)),
+    };
+  };
+  const stories = epic.items.filter((item) => item.parent === head.key).map((item) => cardOf(item));
   return [
     {
       id: epic.id,
@@ -75,13 +90,17 @@ function boardEpicOf(epic: StoredEpic, states: IssueStates): BoardEpic[] {
   ];
 }
 
-function stateOf(item: StoredItem, states: IssueStates): CardState {
-  return item.issueUrl === '' ? 'draft' : (states.get(item.issueUrl)?.state ?? 'open');
+function conversationOf(item: StoredItem, conversations: IssueConversations, inherited: BoardConversation): BoardConversation {
+  const kept = conversations.get(item.issueUrl);
+  return kept === undefined ? inherited : { name: conversationNameOf(kept), id: kept.id, url: conversationUrlOf(kept) };
 }
 
-function stageOf(item: StoredItem, states: IssueStates): string {
-  const label = states.get(item.issueUrl)?.labels.find((name) => name.startsWith(STAGE_PREFIX)) ?? '';
-  return STAGE_NAMES[label.slice(STAGE_PREFIX.length)] ?? '';
+function stateOf(item: StoredItem): CardState {
+  return item.issueUrl === '' ? 'draft' : item.workState;
+}
+
+function stageOf(item: StoredItem): string {
+  return item.workState === 'closed' ? '' : (STAGE_NAMES[item.stage] ?? '');
 }
 
 function openFirst(first: BoardEpic, second: BoardEpic): number {

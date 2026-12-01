@@ -28,8 +28,17 @@ export function conversationOf(client: ConversationClient, conversationId: strin
   return conversationId === '' ? undefined : { client, id: conversationId };
 }
 
-export function conversationLineOf({ client, id }: Conversation): string {
-  const name = `${CLIENT_NAMES[client]} · \`${id}\``;
+export function conversationNameOf({ client, id }: Conversation): string {
+  return `${CLIENT_NAMES[client]} · ${id}`;
+}
+
+export function conversationUrlOf({ client, id }: Conversation): string {
   const opensOnTheWeb = client === 'claude' && !id.startsWith(LOCAL_CLAUDE_SESSION);
-  return opensOnTheWeb ? `[${name}](https://claude.ai/code/${encodeURIComponent(id)})` : name;
+  return opensOnTheWeb ? `https://claude.ai/code/${encodeURIComponent(id)}` : '';
+}
+
+export function conversationLineOf(conversation: Conversation): string {
+  const url = conversationUrlOf(conversation);
+  const name = conversationNameOf(conversation);
+  return url === '' ? name : `[${name}](${url})`;
 }

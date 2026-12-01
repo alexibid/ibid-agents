@@ -18,6 +18,10 @@ export class IssueStateReader {
     private readonly now: () => number = Date.now,
   ) {}
 
+  forget(): void {
+    this.kept.clear();
+  }
+
   async statesOf(repositories: readonly string[]): Promise<Map<string, IssueState>> {
     const perRepository = await Promise.all([...new Set(repositories)].map((repository) => this.statesIn(repository)));
     return new Map(perRepository.flatMap((states) => [...states]));

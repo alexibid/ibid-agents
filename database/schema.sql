@@ -184,6 +184,16 @@ create table if not exists backlog_items (
 
 create index if not exists backlog_items_recent on backlog_items (updated_at desc);
 
+alter table backlog_items add column if not exists work_state text not null default 'open';
+alter table backlog_items add column if not exists stage text not null default '';
+
+create table if not exists issue_conversations (
+  issue_url text primary key,
+  client text not null,
+  conversation_id text not null,
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists handoffs (
   id uuid primary key default gen_random_uuid(),
   workspace text not null,

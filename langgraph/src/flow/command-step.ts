@@ -5,6 +5,8 @@ import { runCommand, type CommandOutcome } from '../checks/shell.js';
 import type { ChangedFile } from '../checks/workspace-changes.js';
 import type { StepName } from '../domain/steps.js';
 import { isE2eFile, isTestSupportFile, isUnitSpecFile } from '../domain/test-files.js';
+import { compressCommandFailure } from '../local/compress.js';
+import type { LocalLlmClient } from '../local/local-llm.js';
 import { failed, passed, type StepResult } from './evidence.js';
 import { isLintableFile, isUnitTestRelevant } from './repeat-skips.js';
 import type { FlowStateValue } from './state.js';
@@ -13,6 +15,7 @@ export interface CommandStepOptions {
   readonly workspaceRoot: string;
   readonly changedSincePass?: readonly ChangedFile[];
   readonly run?: (command: string, workingDirectory: string) => Promise<CommandOutcome>;
+  readonly localLlm?: LocalLlmClient;
 }
 
 const JOURNEY_PLACEHOLDER = '<journey>';
@@ -38,7 +41,11 @@ export async function commandStep(step: StepName, state: FlowStateValue, options
   }
   const execute = options.run ?? runCommand;
   const outcome = await execute(command, options.workspaceRoot);
-  return outcome.succeeded ? passed() : failed([`${command} failed:`, outcome.outputTail]);
+  if (outcome.succeeded) {
+    return passed();
+  }
+  const summary = await compressCommandFailure(command, outcome.outputTail, options.localLlm);
+  return failed([`${command} failed:`, summary]);
 }
 
 export async function resolveCommand(

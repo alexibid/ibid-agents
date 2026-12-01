@@ -14,7 +14,7 @@ import { agentRunFlowOf } from './agent-runs/setup.js';
 import { buildCoachGraph } from './coach/graph.js';
 import { CoachFlow, type CoachReport } from './coach-flow.js';
 import { agentRunsStateFile, readConfiguration } from './configuration.js';
-import { GithubIssueSync } from './backlog/issue-sync.js';
+import { observedGithubSync } from './backlog/observed-issue-sync.js';
 import { changeTrackerOf, WorkspaceChanges } from './checks/workspace-changes.js';
 import { CheckpointActiveStories } from './flow/checkpoint-active-stories.js';
 import { buildFlowGraph } from './flow/graph.js';
@@ -52,7 +52,7 @@ async function createFlows(agentRuns: AgentRunFlow): Promise<Flows> {
     { workspaceRoot, sheets, contractsDirectory, changesOf, activeStories },
     SqliteSaver.fromConnString(stateFile),
   );
-  const storyFlow = new StoryFlow(storyGraph, new PostgresFlowJournal(database), new GithubIssueSync()).withChanges({
+  const storyFlow = new StoryFlow(storyGraph, new PostgresFlowJournal(database), observedGithubSync(database)).withChanges({
     changesOf,
     activeStories,
   });

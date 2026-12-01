@@ -48,6 +48,8 @@ export function storyState(sheet: ProjectSheet = websiteSheet): FlowStateValue {
     followUps: [],
     status: 'working',
     history: [],
+    compressedContext: '',
+    localFallbacks: {},
   };
 }
 

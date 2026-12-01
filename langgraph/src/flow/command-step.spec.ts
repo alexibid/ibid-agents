@@ -52,6 +52,8 @@ const stateWith = (overrides: Partial<FlowStateValue>): FlowStateValue => ({
   attempts: {},
   status: 'working',
   history: [],
+  compressedContext: '',
+  localFallbacks: {},
   ...overrides,
 });
 

@@ -23,12 +23,16 @@ const CHECKS: Readonly<Record<FieldKind, Check>> = {
   list: async (value) => (isList(value) ? OK : 'must be a list with at least one entry'),
   yes: async (value) => (value === true ? OK : 'must be true, and only after the user said so in their own words'),
   urls: async (value) => (isList(value) ? firstProblem(value.map(String), unreachableUrl) : 'must be a list of links'),
-  'optional-urls': async (value) =>
-    Array.isArray(value) ? firstProblem(value.map(String), unreachableUrl) : 'must be a list of links, empty when there is nothing to cite',
+  'optional-urls': async (value) => {
+    const items = optionalList(value);
+    return items !== undefined ? firstProblem(items, unreachableUrl) : 'must be a list of links, empty when there is nothing to cite';
+  },
   file: async (value) => (isText(value) ? missingFile(value) : 'must be the absolute path of a file that exists'),
   files: async (value) => (isList(value) ? firstProblem(value.map(String), missingFile) : 'must be a list of absolute file paths'),
-  'optional-files': async (value) =>
-    Array.isArray(value) ? firstProblem(value.map(String), missingFile) : 'must be a list of absolute file paths, empty when nothing changed',
+  'optional-files': async (value) => {
+    const items = optionalList(value);
+    return items !== undefined ? firstProblem(items, missingFile) : 'must be a list of absolute file paths, empty when nothing changed';
+  },
   'passing-runs': async (value) =>
     isList(value) ? firstProblem(value.map(String), (link) => failedRunProblem(link)) : 'must be a list of GitHub Actions run links',
   backlog: async (value, earlier) =>
@@ -55,10 +59,10 @@ export function handBackShapeOf(step: FlowStep): string {
     list: ['<entry>'],
     yes: true,
     urls: ['https://<source that opens>'],
-    'optional-urls': ['https://<source that opens, or none>'],
+    'optional-urls': [],
     file: '/absolute/path/of/the/file',
     files: ['/absolute/path/of/each/file'],
-    'optional-files': ['/absolute/path/of/each/file, or none'],
+    'optional-files': [],
     'passing-runs': ['https://github.com/<owner>/<name>/actions/runs/<id>'],
     backlog: {
       id: '<epic-id>',
@@ -102,6 +106,18 @@ function isText(value: unknown): value is string {
 
 function isList(value: unknown): value is readonly unknown[] {
   return Array.isArray(value) && value.length > 0 && value.every((item) => item !== '' && item !== null);
+}
+
+const EMPTY_SENTINELS = new Set(['', 'none', 'n/a', 'null']);
+
+function optionalList(value: unknown): string[] | undefined {
+  if (typeof value === 'string' && EMPTY_SENTINELS.has(value.trim().toLowerCase())) {
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  return value.map(String).filter((entry) => !EMPTY_SENTINELS.has(entry.trim().toLowerCase()));
 }
 
 async function firstProblem(values: readonly string[], check: (value: string) => Promise<string>): Promise<string> {

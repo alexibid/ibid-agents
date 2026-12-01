@@ -42,6 +42,8 @@ const state = (overrides: Partial<FlowStateValue>): FlowStateValue => ({
   followUps: [],
   status: 'planning',
   history: [],
+  compressedContext: '',
+  localFallbacks: {},
   ...overrides,
 });
 

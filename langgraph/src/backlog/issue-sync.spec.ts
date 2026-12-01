@@ -52,7 +52,7 @@ describe('GithubIssueSync.show', () => {
     expect(fake.edits()).toContainEqual([
       'issue', 'edit', '38', '-R', 'demo/site', '--add-label', 'status: ready for commit', '--remove-label', 'status: building',
     ]);
-    expect(fake.edits()).toContainEqual(['issue', 'edit', '36', '-R', 'demo/site', '--add-label', 'status: in progress']);
+    expect(fake.edits()).toContainEqual(['issue', 'edit', '36', '-R', 'demo/site', '--add-label', 'status: working']);
   });
 
   it('should edit the one status comment instead of adding another', async () => {
@@ -102,7 +102,7 @@ describe('GithubIssueSync.closeBuilt', () => {
     expect(fake.edits()).toContainEqual(['issue', 'close', '39', '-R', 'demo/site', '--reason', 'completed']);
     expect(fake.edits()).not.toContainEqual(['issue', 'close', '40', '-R', 'demo/site', '--reason', 'completed']);
     expect(fake.edits()).not.toContainEqual(['issue', 'close', '36', '-R', 'demo/site', '--reason', 'completed']);
-    expect(fake.edits()).toContainEqual(['issue', 'edit', '36', '-R', 'demo/site', '--add-label', 'status: in progress']);
+    expect(fake.edits()).toContainEqual(['issue', 'edit', '36', '-R', 'demo/site', '--add-label', 'status: working']);
   });
 });
 

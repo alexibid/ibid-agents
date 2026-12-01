@@ -9,6 +9,12 @@ export interface ProjectBoard {
   readonly epics: readonly BoardEpic[];
 }
 
+export interface BoardConversation {
+  readonly name: string;
+  readonly id: string;
+  readonly url: string;
+}
+
 export interface BoardCard {
   readonly key: string;
   readonly kind: 'epic' | 'story' | 'task';
@@ -17,6 +23,7 @@ export interface BoardCard {
   readonly url: string;
   readonly state: CardState;
   readonly stage: string;
+  readonly conversation?: BoardConversation;
   readonly tasks: readonly BoardCard[];
 }
 

@@ -21,6 +21,14 @@ export interface PlanVerdict {
   readonly problems: readonly string[];
 }
 
+export function withInferredConditions(plan: Plan, sheet: ProjectSheet): Plan {
+  const inferred = conditionsOfFiles(plan.files, sheet).filter((condition) => condition !== 'always');
+  if (inferred.length === 0) {
+    return plan;
+  }
+  return { ...plan, conditions: [...new Set([...plan.conditions, ...inferred])] };
+}
+
 export function judgePlan(plan: Plan, sheet: ProjectSheet): PlanVerdict {
   const problems = [
     ...missingFiles(plan),

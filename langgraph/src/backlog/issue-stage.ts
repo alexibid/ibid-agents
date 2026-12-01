@@ -13,10 +13,14 @@ export interface StageLabel {
 
 export const STATUS_MARKER = '<!-- story-status -->';
 
-export const EPIC_IN_PROGRESS: StageLabel = { name: 'status: in progress', color: '1d76db', description: 'Work has started' };
+export const WORKING_LABEL: StageLabel = {
+  name: 'status: working',
+  color: '1d76db',
+  description: 'An agent is working on it; the status comment links the conversation',
+};
 
 const STAGE_LABELS: Readonly<Record<IssueStage, StageLabel | 'none'>> = {
-  building: { name: 'status: working', color: '1d76db', description: 'An agent is working on it; the status comment links the conversation' },
+  building: WORKING_LABEL,
   'ready-for-commit': { name: 'status: ready for commit', color: '0e8a16', description: 'Written and built; waiting to be committed' },
   verifying: { name: 'status: verifying', color: 'fbca04', description: 'Tests, review and final checks are running' },
   blocked: { name: 'status: blocked', color: 'b60205', description: 'Waiting for a decision' },
@@ -35,7 +39,7 @@ const STAGE_TEXT: Readonly<Record<IssueStage, string>> = {
   done: 'Done: the change is committed.',
 };
 
-export const LEGACY_STATUS_LABEL_NAMES: readonly string[] = ['status: building'];
+export const LEGACY_STATUS_LABEL_NAMES: readonly string[] = ['status: building', 'status: in progress'];
 
 export const ALL_STATUS_LABELS: readonly StageLabel[] = Object.values(STAGE_LABELS).flatMap((label) => (label === 'none' ? [] : [label]));
 
@@ -54,6 +58,11 @@ export function stageOf(status: StoryStatus, phase: StoryPhase): IssueStage {
     case 'abandoned':
       return 'stopped';
   }
+}
+
+export function stageKeyOf(stage: IssueStage): string {
+  const label = STAGE_LABELS[stage];
+  return label === 'none' ? '' : label.name.replace('status: ', '');
 }
 
 export function labelOf(stage: IssueStage): StageLabel | 'none' {

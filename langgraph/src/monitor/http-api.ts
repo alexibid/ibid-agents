@@ -1,5 +1,5 @@
 import { boardOf, type BoardEpic } from '../backlog/board.js';
-import { IssueStateReader } from '../backlog/issue-states.js';
+import { PostgresConversationLedger, type ConversationLedger } from '../backlog/conversation-ledger.js';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { BacklogArchive } from '../backlog/backlog-archive.js';
 import { UnknownNoteError, type NoteArchive } from '../memory/note-archive.js';
@@ -36,6 +36,7 @@ const FORGET_PLAN = '/api/plans/forget';
 const REMOVE_SKILL = '/api/skills/remove';
 const REFRESH_LIMITS = '/api/limits/refresh';
 const RESTART_ENGINE = '/api/engine/restart';
+const SOMETHING_CHANGED = '/api/changed';
 const NOT_ALLOWED = 405;
 const FORBIDDEN = 403;
 const DEFAULT_PAGE = 50;
@@ -43,14 +44,12 @@ const DEFAULT_DAYS = 14;
 const NOT_FOUND = 404;
 const UNAVAILABLE = 503;
 
-async function boardFrom(backlog: BacklogArchive, issueStates: IssueStateReader): Promise<BoardEpic[]> {
-  const epics = await backlog.epics('');
-  const repositories = epics.flatMap(({ items }) => items.filter(({ issueUrl }) => issueUrl !== '').map(({ repository }) => repository));
-  return boardOf(epics, await issueStates.statesOf(repositories));
+async function boardFrom(backlog: BacklogArchive, conversations: ConversationLedger): Promise<BoardEpic[]> {
+  const known = await conversations.all().catch(() => new Map());
+  return boardOf(await backlog.epics(''), known);
 }
 
 export function createMonitorApi({ database, queries, archive, backlog, feed, refreshLimits, engine }: MonitorParts): Server {
-  const issueStates = new IssueStateReader();
   const answers: Readonly<Record<string, Answer>> = {
     '/api/prompts': (url) => queries.prompts(pageOf(url)),
     '/api/prompt': (url) => queries.prompt(url.searchParams.get('id') ?? ''),
@@ -61,7 +60,7 @@ export function createMonitorApi({ database, queries, archive, backlog, feed, re
     '/api/errors': (url) => queries.errors(pageOf(url)),
     '/api/plans': (url) => archive.plans(url.searchParams.get('text') ?? ''),
     '/api/backlog': (url) => backlog.epics(url.searchParams.get('project') ?? ''),
-    '/api/board': () => boardFrom(backlog, issueStates),
+    '/api/board': () => boardFrom(backlog, new PostgresConversationLedger(database)),
     '/api/flow-map': () => flowMapOf(),
     '/api/evals': (url) => evalsReportOf(database, url.searchParams.get('agent') ?? ''),
     '/api/agents': () => queries.agentRoster(),
@@ -92,6 +91,13 @@ export function createMonitorApi({ database, queries, archive, backlog, feed, re
           return queries.limits();
         }),
       );
+      return;
+    }
+    if (url.pathname === SOMETHING_CHANGED) {
+      postOnly(request, response, async () => {
+        feed.announce();
+        return { announced: true };
+      });
       return;
     }
     if (url.pathname === RESTART_ENGINE) {

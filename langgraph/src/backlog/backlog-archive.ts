@@ -3,6 +3,8 @@ import { issueTypeOf, labelsOf, type BacklogDraft, type IssueLink, type ItemKind
 
 export type ItemState = 'draft' | 'published';
 
+export type WorkState = 'open' | 'closed';
+
 export interface StoredItem {
   readonly key: string;
   readonly kind: ItemKind;
@@ -15,6 +17,8 @@ export interface StoredItem {
   readonly labels: readonly string[];
   readonly issueUrl: string;
   readonly state: ItemState;
+  readonly workState: WorkState;
+  readonly stage: string;
 }
 
 export interface StoredEpic {
@@ -44,6 +48,8 @@ interface ItemRow extends Row {
   readonly parent_key: string;
   readonly issue_url: string;
   readonly state: ItemState;
+  readonly work_state: WorkState;
+  readonly stage: string;
   readonly run_id: string;
   readonly updated_at: Date;
 }
@@ -135,5 +141,7 @@ function itemOf(row: ItemRow): StoredItem {
     labels: labelsOf(row),
     issueUrl: row.issue_url,
     state: row.state,
+    workState: row.work_state,
+    stage: row.stage,
   };
 }

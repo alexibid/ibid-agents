@@ -1,3 +1,18 @@
+<ng-template #links let-card>
+  <span class="board-links">
+    @if (card.url !== '') {
+      <a class="board-links__button" [href]="card.url" target="_blank" rel="noopener">Issue</a>
+    }
+    @if ((card.conversation?.url ?? '') !== '') {
+      <a class="board-links__button" [href]="card.conversation?.url" target="_blank" rel="noopener">Conversa</a>
+    } @else if ((card.conversation?.id ?? '') !== '') {
+      <button class="board-links__button" type="button" [title]="card.conversation?.name ?? ''" (click)="copyConversation(card)">
+        Copiar conversa
+      </button>
+    }
+  </span>
+</ng-template>
+
 <section class="o-stack">
   <h1>Quadro</h1>
   <p class="u-muted">Cada épico com as suas stories e tarefas, abertas e fechadas, tal como estão no GitHub.</p>
@@ -23,6 +38,7 @@
             @if (row.epic.url !== '') {
               <a class="board-epic__link" [href]="row.epic.url" target="_blank" rel="noopener">#{{ numberOf(row.epic) }}</a>
             }
+            <ng-container *ngTemplateOutlet="links; context: { $implicit: row.epic }" />
             <span class="board-state" [class]="'board-state board-state--' + row.epic.state">{{ stateName(row.epic) }}</span>
           </header>
           <div class="board-epic__progress">
@@ -43,6 +59,7 @@
                     {{ story.title }}
                   }
                 </span>
+                <ng-container *ngTemplateOutlet="links; context: { $implicit: story }" />
                 @if (story.stage !== '') {
                   <span class="board-card__stage">{{ story.stage }}</span>
                 }
@@ -64,9 +81,7 @@
                             {{ task.title }}
                           }
                         </span>
-                        @if (task.url !== '') {
-                          <a class="board-card__meta board-card__link" [href]="task.url" target="_blank" rel="noopener">#{{ numberOf(task) }}</a>
-                        }
+                        <ng-container *ngTemplateOutlet="links; context: { $implicit: task }" />
                       </li>
                     }
                   </ul>

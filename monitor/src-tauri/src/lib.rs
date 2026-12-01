@@ -15,6 +15,15 @@ fn show_limits(app: AppHandle, text: String) -> Result<(), String> {
   tray.set_tooltip(Some(text)).map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+fn open_link(url: String) -> Result<(), String> {
+  let allowed = url.starts_with("https://") || url.starts_with("claude://");
+  if !allowed {
+    return Err("Only https and claude links can be opened.".to_string());
+  }
+  Command::new("open").arg(&url).spawn().map(|_| ()).map_err(|error| error.to_string())
+}
+
 fn start_monitor_service() -> Option<Child> {
   Command::new(env!("IBID_NODE")).arg(env!("IBID_MONITOR_SCRIPT")).spawn().ok()
 }
@@ -50,7 +59,7 @@ fn add_menu_bar_item(app: &tauri::App) -> tauri::Result<()> {
 pub fn run() {
   tauri::Builder::default()
     .manage(MonitorService(Mutex::new(start_monitor_service())))
-    .invoke_handler(tauri::generate_handler![show_limits])
+    .invoke_handler(tauri::generate_handler![show_limits, open_link])
     .setup(|app| Ok(add_menu_bar_item(app)?))
     .build(tauri::generate_context!())
     .expect("the application could not start")
