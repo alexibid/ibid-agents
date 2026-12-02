@@ -127,8 +127,8 @@ describe('StoryFlow with out-of-band manual and quick-change edits', () => {
 
     expect(afterReview.status).toBe('working');
     expect(afterReview.next === 'nothing' ? '' : afterReview.next.step).toBe('browser-qa');
-    const recentHistory = afterReview.history.slice(-6);
-    expect(recentHistory.map(({ step }) => step)).toEqual(['review', 'build', 'lint', 'author-tests', 'unit-tests', 'validate-tests']);
+    const recentHistory = afterReview.history.slice(-5);
+    expect(recentHistory.map(({ step }) => step)).toEqual(['review', 'build', 'lint', 'author-tests', 'validate-tests']);
     expect(recentHistory.find(({ step }) => step === 'validate-tests')?.details).toEqual([VALIDATION_KEPT]);
 
     const afterQa = await flow.submit(storyId, { verdict: 'pass', findings: [], screenshots: ['qa.png'] });
@@ -146,7 +146,7 @@ describe('StoryFlow with out-of-band manual and quick-change edits', () => {
     const resumedForSpec = await flow.advanceToCommit(storyId);
 
     expect(resumedForSpec.next === 'nothing' ? '' : resumedForSpec.next.step).toBe('validate-tests');
-    expect(resumedForSpec.history.slice(-2).map(({ step }) => step)).toEqual(['author-tests', 'unit-tests']);
+    expect(resumedForSpec.history.slice(-2).map(({ step }) => step)).toEqual(['lint', 'author-tests']);
 
     await flow.submit(storyId, { criteria: [{ criterion: 'Cover looks balanced', test: 'balanced', proven: true }] });
     await flow.submit(storyId, { verdict: 'pass', findings: [], screenshots: ['qa.png'] });

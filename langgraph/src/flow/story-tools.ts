@@ -3,10 +3,12 @@ import { z } from 'zod';
 import { conversationFields, conversationOf, type ConversationClient } from '../backlog/conversation.js';
 import { ensureNoPendingDecision, PendingDecisionReviewError, type DecisionRunRecord } from '../agent-runs/decision-issues.js';
 import { IssueNotFoundError, verifyGithubIssues } from '../agent-runs/github-link.js';
-import { EpicProgressReader, type EpicProgress } from '../backlog/epic-progress.js';
+import { UNREADABLE_EPICS, type EpicProgress, type EpicProgressReader } from '../backlog/epic-progress.js';
 import { setAntigravityTitle } from '../session/antigravity-title.js';
 import type { BackgroundTestRunner } from '../local/background-test-runner.js';
 import { withBackgroundTests } from '../local/background-test-tools.js';
+import type { LocalLlmClient } from '../local/local-llm.js';
+import { formatStoryStatus } from '../local/status-formatter.js';
 import type { StoryFlow, StoryReport } from '../story-flow.js';
 import { advanceSingleStory, confirmStoryOrEpic } from './story-commit-tools.js';
 import type { StoryOrigin } from './state.js';
@@ -29,13 +31,25 @@ export function registerStoryTools(
   server: McpServer,
   storyFlow: StoryFlow,
   workspace: StoryWorkspace,
-  epics = new EpicProgressReader(),
+  epics: Pick<EpicProgressReader, 'progressOf'> = UNREADABLE_EPICS,
   backgroundTests?: BackgroundTestRunner,
+  localLlm?: LocalLlmClient,
 ): void {
-  const answer = async (report: StoryReport) =>
-    text(withBackgroundTests({ ...report, epic: await epicOf(report.origin, epics) }, backgroundTests));
-  const compactWithTests = (report: StoryReport) =>
-    compactText(withBackgroundTests(slimReport(report) as unknown as Record<string, unknown>, backgroundTests));
+  const answer = async (report: StoryReport) => {
+    const epic = await epicOf(report.origin, epics);
+    const enriched = withBackgroundTests({ ...report, epic }, backgroundTests);
+    const statusUpdate = localLlm
+      ? await formatStoryStatus(report, epic, enriched.backgroundTests ?? [], localLlm)
+      : undefined;
+    return text(statusUpdate === undefined ? enriched : { ...enriched, statusUpdate });
+  };
+  const compactWithTests = async (report: StoryReport) => {
+    const enriched = withBackgroundTests(slimReport(report) as unknown as Record<string, unknown>, backgroundTests);
+    const statusUpdate = localLlm
+      ? await formatStoryStatus(report, 'no epic', enriched.backgroundTests ?? [], localLlm)
+      : undefined;
+    return compactText(statusUpdate === undefined ? enriched : { ...enriched, statusUpdate });
+  };
 
   server.registerTool(
     'start_story',
@@ -191,7 +205,7 @@ export function registerStoryTools(
     'confirm_epic_commit',
     {
       description:
-        'After the user commits a finished epic: checks that none of its finished stories has uncommitted files, marks every story issue done, and closes the epic issue. Required before running /project-manager follow-ups for that epic.',
+        'After the user commits a finished epic: checks that none of its finished stories has uncommitted files, marks every story done in the database, and closes the epic in the database and then on GitHub. This is the only way an epic closes. Required before running /project-manager follow-ups for that epic.',
       inputSchema: { epic: issueUrl.describe('The GitHub issue URL of the epic') },
     },
     async ({ epic }) =>
@@ -204,7 +218,7 @@ export function registerStoryTools(
     'sync_github',
     {
       description:
-        'Bring every GitHub issue linked to a story in line with where the story really stands: status labels, the status comment, closing committed stories and complete epics. Returns one line per story and whether everything is up to date.',
+        'Write the database state of every story onto its GitHub issue: one status label, the status comment, closing committed or abandoned stories. The database is the source of truth; GitHub never changes it, and any GitHub difference is repaired on GitHub and reported in the detail. Epics are closed only by confirm_epic_commit. Returns one line per story and whether everything is up to date.',
       inputSchema: {},
     },
     async () => syncedStories(storyFlow, workspace).then(text, refusal),
@@ -214,7 +228,7 @@ export function registerStoryTools(
     'abandon_story',
     {
       description:
-        'Close a story the user decided not to finish, so it stops holding its files and no longer counts as in progress. Its changes stay in the tree.',
+        'Close a story the user decided not to finish, so it stops holding its files and no longer counts as in progress. Its backlog row is closed in the database (also when run again on an already abandoned story) and its issue is closed on GitHub as not planned. Its changes stay in the tree.',
       inputSchema: { storyId: z.string() },
     },
     async ({ storyId }) => storyFlow.abandon(storyId).then(answer, refusal),
@@ -278,7 +292,7 @@ async function originChecked(origin: StoryOrigin): Promise<StoryOrigin> {
   return origin;
 }
 
-async function epicOf(origin: StoryOrigin, epics: EpicProgressReader): Promise<EpicReading> {
+async function epicOf(origin: StoryOrigin, epics: Pick<EpicProgressReader, 'progressOf'>): Promise<EpicReading> {
   if (origin.epic === '') {
     return 'no epic';
   }

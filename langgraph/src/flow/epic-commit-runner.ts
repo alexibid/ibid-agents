@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { IssueSync } from '../backlog/issue-sync.js';
+import type { GithubSync, IssueSync } from '../backlog/issue-sync.js';
 import type { FlowJournal } from '../journal/flow-journal.js';
 import type { StoryFlow, StoryReport } from '../story-flow.js';
 import { StoryNotCommittedError } from '../story-flow.js';
@@ -85,7 +85,15 @@ export async function confirmEpicStories(
   for (const entry of remaining) {
     await context.flow.markCommitConfirmed(entry.storyId);
   }
-  return confirmed;
+  return withEpicClosure(confirmed, await context.issues.closeEpic(epicSpec.epic));
+}
+
+function withEpicClosure(confirmed: StoryReport[], epicSync: GithubSync): StoryReport[] {
+  const last = confirmed.at(-1);
+  if (last === undefined || epicSync.state !== 'failed') {
+    return confirmed;
+  }
+  return [...confirmed.slice(0, -1), { ...last, github: epicSync }];
 }
 
 export async function finalizeEpicMembers(context: EpicRunnerContext, epicReport: StoryReport): Promise<StoryReport> {

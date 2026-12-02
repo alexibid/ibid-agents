@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredEpic, StoredItem } from './backlog-archive.js';
 import { boardOf } from './board.js';
-import { statesFrom } from './issue-states.js';
 
 const REPO = 'demo/site';
 const url = (number: number) => `https://github.com/${REPO}/issues/${number}`;
@@ -62,13 +61,5 @@ describe('boardOf', () => {
     ]);
 
     expect(boardOf([older, closed, bookMotion]).map(({ id }) => id)).toEqual(['book-motion', 'older', 'closed']);
-  });
-});
-
-describe('statesFrom', () => {
-  it('should key each issue by its link, with its state and labels', () => {
-    const listed = [{ number: 51, state: 'CLOSED', labels: [{ name: 'user-story' }] }];
-
-    expect(statesFrom(REPO, listed).get(url(51))).toEqual({ state: 'closed', labels: ['user-story'] });
   });
 });

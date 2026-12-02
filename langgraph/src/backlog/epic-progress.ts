@@ -1,85 +1,60 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { githubApiPathOf } from '../agent-runs/github-link.js';
-import { isObject, numberIn, objectIn, textIn } from '../usage/json-reading.js';
+import type { BacklogArchive, StoredEpic, StoredItem } from './backlog-archive.js';
 
 export interface EpicProgress {
   readonly url: string;
   readonly title: string;
-  readonly done: number;
+  readonly implemented: number;
+  readonly committed: number;
   readonly total: number;
+  readonly state: 'open' | 'closed';
 }
-
-export type IssueRead = (apiPath: string) => Promise<unknown>;
 
 export class EpicUnreadableError extends Error {
   constructor(url: string) {
-    super(`The epic ${url} could not be read from GitHub.`);
+    super(`The epic ${url} is not in the backlog database.`);
     this.name = 'EpicUnreadableError';
   }
 }
 
-const run = promisify(execFile);
-const GH_TIMEOUT_MS = 10000;
-const KEEP_FOR_MS = 60_000;
+const BUILT_STAGES = new Set(['implemented', 'verifying', 'ready for commit']);
 
-const DONE_STAGE_LABELS = new Set(['status: implemented', 'status: verifying', 'status: ready for commit']);
-
-function isDoneSubIssue(issue: unknown): boolean {
-  if (!isObject(issue)) {
-    return false;
+export function progressFrom(url: string, epic: StoredEpic): EpicProgress {
+  const head = epic.items.find((item) => item.kind === 'epic' && item.issueUrl === url);
+  if (head === undefined) {
+    throw new EpicUnreadableError(url);
   }
-  if (textIn(issue, 'state').toLowerCase() === 'closed') {
-    return true;
-  }
-  const labels = Array.isArray(issue.labels) ? issue.labels : [];
-  return labels.some((label) => isObject(label) && DONE_STAGE_LABELS.has(textIn(label, 'name')));
-}
-
-export function progressFrom(url: string, issue: unknown, subIssues: unknown = []): EpicProgress {
-  const fields = isObject(issue) ? issue : {};
-  const summary = objectIn(fields, 'sub_issues_summary');
-  const totalFromSummary = numberIn(summary, 'total');
-  const items = Array.isArray(subIssues) ? subIssues : [];
-  if (items.length === 0) {
-    return { url, title: textIn(fields, 'title'), done: numberIn(summary, 'completed'), total: totalFromSummary };
-  }
+  const stories = epic.items.filter((item) => item.kind === 'story' && item.stage !== 'stopped');
   return {
     url,
-    title: textIn(fields, 'title'),
-    done: items.filter(isDoneSubIssue).length,
-    total: Math.max(totalFromSummary, items.length),
+    title: head.title,
+    implemented: stories.filter(isImplemented).length,
+    committed: stories.filter(isCommitted).length,
+    total: stories.length,
+    state: head.workState,
   };
 }
 
-export class EpicProgressReader {
-  private readonly kept = new Map<string, { readonly progress: EpicProgress; readonly readOn: number }>();
+function isCommitted(story: StoredItem): boolean {
+  return story.workState === 'closed' && story.stage === '';
+}
 
-  constructor(
-    private readonly read: IssueRead = readWithGh,
-    private readonly now: () => number = Date.now,
-  ) {}
+function isImplemented(story: StoredItem): boolean {
+  return isCommitted(story) || BUILT_STAGES.has(story.stage);
+}
+
+export class EpicProgressReader {
+  constructor(private readonly archive: Pick<BacklogArchive, 'epics'>) {}
 
   async progressOf(url: string): Promise<EpicProgress> {
-    const kept = this.kept.get(url);
-    if (kept !== undefined && this.now() - kept.readOn < KEEP_FOR_MS) {
-      return kept.progress;
-    }
-    const apiPath = githubApiPathOf(new URL(url));
-    if (apiPath === '') {
+    const epics = await this.archive.epics('').catch(() => Promise.reject(new EpicUnreadableError(url)));
+    const found = epics.find(({ items }) => items.some((item) => item.kind === 'epic' && item.issueUrl === url));
+    if (found === undefined) {
       throw new EpicUnreadableError(url);
     }
-    const [issue, subIssues] = await Promise.all([
-      this.read(apiPath).catch(() => Promise.reject(new EpicUnreadableError(url))),
-      this.read(`${apiPath}/sub_issues?per_page=100`).catch(() => []),
-    ]);
-    const progress = progressFrom(url, issue, subIssues);
-    this.kept.set(url, { progress, readOn: this.now() });
-    return progress;
+    return progressFrom(url, found);
   }
 }
 
-async function readWithGh(apiPath: string): Promise<unknown> {
-  const { stdout } = await run('gh', ['api', apiPath], { timeout: GH_TIMEOUT_MS });
-  return JSON.parse(stdout);
-}
+export const UNREADABLE_EPICS: Pick<EpicProgressReader, 'progressOf'> = {
+  progressOf: (url) => Promise.reject(new EpicUnreadableError(url)),
+};

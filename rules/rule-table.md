@@ -149,9 +149,9 @@ How many tests, at which layer, and with what data. The weights follow the testi
 
 | Id | Rule | Kind | Today | How it is guaranteed |
 | --- | --- | --- | --- | --- |
-| T01 | Component integration is the default layer: one test that runs the real flow (component, state, user action) with real internal collaborators; unit tests only for complex business rules and data transformations; journeys only for critical flows | judgement | no | Test validator |
+| T01 | Component/DOM/CSS integration is the default layer, running in Vitest Browser Mode (`@vitest/browser-playwright`, Chromium, never `jsdom`): one test that runs the real flow (component, state, user action) with real internal collaborators; `test-node` (`environment: 'node'`, no `TestBed`) for pure logic and Node tooling specs; journeys (Playwright E2E / `browser-qa`) only for critical flows | judgement | no | Test validator |
 | T02 | Every test reads its data from mocks; no test reaches a real API, database, local file or installed app | judgement | no | Test validator and reviewer |
-| T03 | Logic is tested without TestBed; TestBed only for `inject()`, lifecycle or templates | judgement | no | Reviewer |
+| T03 | Pure logic is tested in the `node` environment without `TestBed`; `TestBed` in Browser Mode is used only for `inject()`, lifecycle, templates, or real CSS/layout | judgement | no | Reviewer |
 | T04 | Tests assert public behaviour (DOM, signal value, output), never private members or internal call counts | judgement | no | Test validator |
 | T05 | One check lives in one layer, with at most two tests per criterion | judgement | no | Test validator |
 | T06 | Journeys cover only critical business flows end to end, never field validation or isolated visual states | judgement | no | Test validator |
@@ -160,7 +160,7 @@ How many tests, at which layer, and with what data. The weights follow the testi
 | T09 | Each journey prepares its own mocked data and depends on no run order | judgement | no | Test validator |
 | T10 | Page objects hold locators and actions; every `expect` stays in the spec | judgement | no | Reviewer |
 | T11 | Tests follow behaviour and business risk, never line coverage: complex rules, data transformations and the errors a user really meets; no coverage percentage is required | judgement | no | Test validator |
-| T12 | Signal effects are flushed with `TestBed.flushEffects()` or `fixture.whenStable()`, never with timeouts | judgement | no | Reviewer |
+| T12 | Signal effects are flushed with `TestBed.flushEffects()` and `await fixture.whenStable()`, and async DOM assertions use `expect.element(...)` / `vi.waitFor(...)` in Browser Mode, never artificial timeouts | judgement | no | Reviewer |
 | T13 | No test for what static analysis already guarantees (types, missing properties, interface contracts), nor for external libraries, static configuration, trivial getters and setters or boilerplate | judgement | no | Test validator and reviewer |
 | T14 | A test that would not fail on a real bug, or only mirrors the structure of the code, is deleted | judgement | no | Test validator |
 

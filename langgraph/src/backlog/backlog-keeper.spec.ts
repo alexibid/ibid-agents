@@ -95,6 +95,7 @@ describe('BacklogKeeper', () => {
     const closed: Array<{ issue: string; stage: string }> = [];
     const progress = {
       shows: async () => undefined,
+      closesEpic: async () => true,
       closes: async (issue: string, stage: string) => {
         closed.push({ issue, stage });
       },

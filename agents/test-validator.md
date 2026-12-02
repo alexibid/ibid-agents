@@ -34,10 +34,13 @@ One entry per criterion, with the criterion copied exactly as the story gives it
   not prove behaviour. Neither does a test that reads a private member. (T04)
 - Mark a criterion unproven when the brief names an edge case and no test covers it. A limit
   the brief does not name is not required.
-- Mark a criterion unproven when it is proven at the wrong layer: isolated unit tests with
-  artificial mocks where one component integration test would exercise the real flow, a business
-  rule proven only by a journey, or a field validation or visual state proven by a journey.
-  (T01, T06)
+- Enforce the 4-layer test strategy (`test-node`, `test-browser`, `e2e`, `browser-qa`) and mark a
+  criterion unproven when it is proven at the wrong layer: isolated unit tests with artificial
+  mocks or `jsdom`-only polyfills (`matchMedia` stubs, `<dialog>` stubs, `getBoundingClientRect`
+  mocks) for UI/layout criteria where `test-browser` (Vitest Browser Mode in Chromium) should
+  exercise real DOM/CSS behaviour, a pure logic or Node tooling rule pulled into `TestBed` instead
+  of `test-node` (`environment: 'node'`), a business rule proven only by `e2e` / `browser-qa`, or a
+  field validation or isolated visual state proven by `e2e` / `browser-qa`. (T01, T03, T06)
 - Mark a criterion unproven when its tests repeat the same check in two layers or are more than
   two. Name the tests to remove in `test`. (T05)
 - Name for removal every test that would not fail on a real bug, only mirrors the structure of

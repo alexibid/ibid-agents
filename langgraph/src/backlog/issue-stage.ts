@@ -29,13 +29,23 @@ const STAGE_LABELS: Readonly<Record<IssueStage, StageLabel | 'none'>> = {
   done: 'none',
 };
 
+const STAGE_KEYS: Readonly<Record<IssueStage, string>> = {
+  building: 'working',
+  implemented: 'implemented',
+  verifying: 'verifying',
+  blocked: 'blocked',
+  'ready-for-commit': 'ready for commit',
+  stopped: 'stopped',
+  done: '',
+};
+
 const STAGE_TEXT: Readonly<Record<IssueStage, string>> = {
   building: 'Working: the change is being implemented.',
   implemented: 'Implemented: the change is implemented and built. Tests and verification run when commit is requested.',
   verifying: 'Verifying: tests, review and the final checks are running.',
   blocked: 'Blocked: a step failed three times and is waiting for a decision.',
   'ready-for-commit': 'Ready for commit: every check and test passed. Ready for commit and push.',
-  stopped: 'Stopped: work on this story was stopped. Its changes stay in the working tree.',
+  stopped: 'Stopped: work on this story was stopped and the issue is closed as not planned.',
   done: 'Done: the change is committed.',
 };
 
@@ -63,8 +73,7 @@ export function stageOf(status: StoryStatus, phase: StoryPhase): IssueStage {
 }
 
 export function stageKeyOf(stage: IssueStage): string {
-  const label = STAGE_LABELS[stage];
-  return label === 'none' ? '' : label.name.replace('status: ', '');
+  return STAGE_KEYS[stage];
 }
 
 export function labelOf(stage: IssueStage): StageLabel | 'none' {

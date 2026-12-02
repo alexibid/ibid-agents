@@ -50,9 +50,35 @@ export class ObservedIssueSync implements IssueSync {
     return this.#observed(origin, record, () => this.inner.closeDone(origin));
   }
 
+  closeAbandoned(origin: StoryOrigin): Promise<GithubSync> {
+    const record = () => this.progress.closes(origin.issue, 'stopped');
+    return this.#observed(origin, record, () => this.inner.closeAbandoned(origin));
+  }
+
+  async closeEpic(epic: string): Promise<GithubSync> {
+    const closed = await this.progress.closesEpic(epic).then(
+      (value) => value,
+      (error: unknown) => error,
+    );
+    if (typeof closed !== 'boolean') {
+      return failedBeforeGithub(closed);
+    }
+    await this.notice();
+    if (!closed) {
+      return { state: 'updated', on: new Date().toISOString(), detail: 'epic stays open: the database still has open stories' };
+    }
+    const synced = await this.inner.closeEpic(epic);
+    await this.notice();
+    return synced;
+  }
+
   async #observed(origin: StoryOrigin, record: () => Promise<void>, sync: () => Promise<GithubSync>): Promise<GithubSync> {
     await this.#keepConversation(origin);
-    await record().catch(() => undefined);
+    try {
+      await record();
+    } catch (error) {
+      return failedBeforeGithub(error);
+    }
     await this.notice();
     const synced = await sync();
     await this.notice();
@@ -64,4 +90,9 @@ export class ObservedIssueSync implements IssueSync {
       await this.ledger.keep([issue, epic], conversation).catch(() => undefined);
     }
   }
+}
+
+function failedBeforeGithub(error: unknown): GithubSync {
+  const detail = error instanceof Error ? error.message : String(error);
+  return { state: 'failed', on: new Date().toISOString(), detail: `Database backlog update failed before GitHub sync: ${detail}` };
 }

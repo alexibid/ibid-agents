@@ -59,6 +59,14 @@ class RecordingSync implements IssueSync {
     this.closed.push(origin.issue);
     return UPDATED;
   }
+
+  async closeAbandoned(): Promise<GithubSync> {
+    return UPDATED;
+  }
+
+  async closeEpic(): Promise<GithubSync> {
+    return UPDATED;
+  }
 }
 
 const steps: MandatoryStep[] = [

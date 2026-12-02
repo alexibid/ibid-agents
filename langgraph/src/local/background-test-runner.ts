@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
-import { cp, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readCommand, runCommand, type CommandOutcome } from '../checks/shell.js';
@@ -282,14 +282,40 @@ async function hashFiles(workspaceRoot: string, files: readonly string[]): Promi
   return Object.fromEntries(entries);
 }
 
+const SUBMODULE_PATH = /^\s*path\s*=\s*(.+)$/gm;
+
+async function readSubmodulePaths(workspaceRoot: string): Promise<string[]> {
+  const gitmodules = await readFile(join(workspaceRoot, '.gitmodules'), 'utf8').catch(() => '');
+  return [...gitmodules.matchAll(SUBMODULE_PATH)].flatMap((match) =>
+    match[1] === undefined ? [] : [match[1].trim()],
+  );
+}
+
 async function createGitWorktree(workspaceRoot: string, files: readonly string[]): Promise<WorktreeLease> {
   const worktreeDir = await mkdtemp(join(tmpdir(), 'ibid-bg-test-'));
   await readCommand(`git worktree add --detach "${worktreeDir}" HEAD`, workspaceRoot);
+  const submodules = await readSubmodulePaths(workspaceRoot);
+  const activeSubmodules: string[] = [];
+
+  for (const sub of submodules) {
+    const sourceSub = join(workspaceRoot, sub);
+    const targetSub = join(worktreeDir, sub);
+    await rm(targetSub, { recursive: true, force: true }).catch(() => undefined);
+    const touched = files.some((file) => file === sub || file.startsWith(`${sub}/`));
+    if (touched) {
+      await readCommand(`git worktree add --detach "${targetSub}" HEAD`, sourceSub);
+      activeSubmodules.push(sub);
+    } else {
+      await symlink(sourceSub, targetSub).catch(() => undefined);
+    }
+  }
+
   await Promise.all(
     files.map(async (file) => {
       const source = join(workspaceRoot, file);
       const target = join(worktreeDir, file);
       try {
+        await mkdir(dirname(target), { recursive: true });
         await cp(source, target, { force: true });
       } catch {
         await rm(target, { force: true }).catch(() => undefined);
@@ -300,8 +326,13 @@ async function createGitWorktree(workspaceRoot: string, files: readonly string[]
   return {
     path: worktreeDir,
     cleanup: async () => {
+      for (const sub of activeSubmodules) {
+        await readCommand(`git worktree remove --force "${join(worktreeDir, sub)}"`, join(workspaceRoot, sub)).catch(
+          () => undefined,
+        );
+      }
       await readCommand(`git worktree remove --force "${worktreeDir}"`, workspaceRoot).catch(() => undefined);
-      await rm(dirname(join(worktreeDir, '.')), { recursive: true, force: true }).catch(() => undefined);
+      await rm(worktreeDir, { recursive: true, force: true }).catch(() => undefined);
     },
   };
 }

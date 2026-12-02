@@ -2,8 +2,8 @@
 import { join } from 'node:path';
 import { PostgresBacklogArchive } from './backlog/backlog-archive.js';
 import { CommitCloser } from './backlog/commit-closer.js';
-import { IssueStateReader } from './backlog/issue-states.js';
-import { GithubIssueSync } from './backlog/issue-sync.js';
+import { PostgresDoneLedger } from './backlog/backlog-progress.js';
+import { observedGithubSync } from './backlog/observed-issue-sync.js';
 import { WorkspaceChanges } from './checks/workspace-changes.js';
 import { storiesStateFile, workspaceRootBesideAgents } from './configuration.js';
 import { readAntigravityLimits } from './limits/antigravity-limits.js';
@@ -44,8 +44,8 @@ const claudeEstimate = new ClaudeEstimate(database);
 const commitCloser = new CommitCloser({
   finishedStories: () => latestStoryThreads(storiesStateFile()).filter(({ status }) => status === 'finished'),
   uncommittedFiles: async () => new Set(Object.keys(await new WorkspaceChanges(workspaceRootBesideAgents()).fingerprint())),
-  issueStates: new IssueStateReader(),
-  issues: new GithubIssueSync(),
+  notYetDone: (issues) => new PostgresDoneLedger(database).notYetDone(issues),
+  issues: observedGithubSync(database),
 });
 let lastFault = '';
 let writesInOrder: Promise<unknown> = Promise.resolve();

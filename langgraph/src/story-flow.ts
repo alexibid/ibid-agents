@@ -7,6 +7,7 @@ import type { EpicCommitOptions } from './flow/epic-commit.js';
 import { confirmEpicStories, finalizeEpicMembers, runEpicCommit, type EpicRunnerContext } from './flow/epic-commit-runner.js';
 import type { FlowGraph } from './flow/graph.js';
 import type { Instruction } from './flow/instructions.js';
+import { documentStage } from './backlog/document-stage.js';
 import { stageOf, type IssueStage, type StoryPhase } from './backlog/issue-stage.js';
 import { NOT_SYNCING, type GithubSync, type IssueSync } from './backlog/issue-sync.js';
 import { NOT_RECORDING, type FlowJournal } from './journal/flow-journal.js';
@@ -56,7 +57,11 @@ const RESUMABLE: ReadonlySet<StoryStatus> = new Set(['needs-user']);
 const HOLDABLE: ReadonlySet<StoryStatus> = new Set(['working', 'implemented']);
 const ADVANCEABLE: ReadonlySet<StoryStatus> = new Set(['working', 'implemented', 'finished']);
 
-const NOT_CHECKED: GithubSync = { state: 'not checked', on: '', detail: 'GitHub was not updated since the flow engine started' };
+const NOT_CHECKED: GithubSync = {
+  state: 'not checked',
+  on: '',
+  detail: 'The database is the source of truth; GitHub is written from it on the next change or by sync_github',
+};
 
 export class StoryFlow {
   private readonly lastSync = new Map<string, GithubSync>();
@@ -173,19 +178,18 @@ export class StoryFlow {
     const report = await this.report(storyId);
     const committed = report.status === 'finished' && report.files.length > 0 && uncommittedFiles.length === 0;
     const stage = stageOfReport(report);
-    const github = committed
-      ? await this.issues.closeDone(report.origin)
-      : stage === 'implemented' || stage === 'ready-for-commit'
-        ? await this.issues.closeBuilt(report.origin, stage)
-        : await this.issues.show(report.origin, stage);
+    const github = committed ? await this.issues.closeDone(report.origin) : await documentStage(this.issues, report.origin, stage);
     this.lastSync.set(storyId, github);
     return { ...report, github };
   }
 
   async abandon(storyId: string): Promise<StoryReport> {
     const before = await this.report(storyId);
-    if (before.status === 'finished' || before.status === 'abandoned') {
+    if (before.status === 'finished') {
       return before;
+    }
+    if (before.status === 'abandoned') {
+      return this.resync(storyId, []);
     }
     await this.graph.updateState(configOf(storyId), { status: 'abandoned' });
     const after = await this.synced(await this.report(storyId), stageOfReport(before));
@@ -227,10 +231,7 @@ export class StoryFlow {
     if (stage === stageBefore) {
       return report;
     }
-    const github =
-      stage === 'implemented' || stage === 'ready-for-commit'
-        ? await this.issues.closeBuilt(report.origin, stage)
-        : await this.issues.show(report.origin, stage);
+    const github = await documentStage(this.issues, report.origin, stage);
     this.lastSync.set(report.storyId, github);
     return { ...report, github };
   }

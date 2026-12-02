@@ -26,7 +26,7 @@
       "id": "apply",
       "name": "Corrigir o GitHub",
       "doneBy": "issue-review",
-      "task": "Apply every finding with gh: edit labels, size, parent and body; close with the reason (completed, duplicate, not planned) and a short comment in English that gives the evidence. Only close an epic when its sub-issues are all closed AND the repository has no uncommitted changes for that epic. Never delete an issue. Hand back what changed, the links of the issues you closed, and a one-line summary that says whether GitHub now matches the real state.",
+      "task": "First call sync_backlog_state on ibid-langgraph for every issue whose state changes (to update and verify the database and app Monitor first; never proceed to GitHub if DB verification fails). Only after the DB is verified, apply every finding with gh: edit labels, size, parent and body; close with the reason (completed, duplicate, not planned) and a short comment in English that gives the evidence. Only close an epic when its sub-issues are all closed AND the repository has no uncommitted changes for that epic. Never delete an issue. Hand back what changed, the links of the issues you closed, and a one-line summary that says whether GitHub now matches the real state.",
       "fields": {
         "changed": "list",
         "closedIssues": "optional-urls",

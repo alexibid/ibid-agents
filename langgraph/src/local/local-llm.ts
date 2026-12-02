@@ -25,7 +25,7 @@ const DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434';
 const DEFAULT_MLX_URL = 'http://127.0.0.1:11435';
 const DEFAULT_OLLAMA_MODEL = 'qwen3:8b';
 const DEFAULT_MLX_MODEL = 'mlx-community/Qwen3-8B-4bit';
-const DEFAULT_TIMEOUT_MS = 12000;
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 export function createLocalLlmClient(options: LocalLlmOptions = {}): LocalLlmClient {
   const backend: LocalLlmBackend =
@@ -99,7 +99,10 @@ function buildRequest(
         model,
         temperature: 0,
         messages: [
-          { role: 'system', content: `${system}\nReturn strictly valid JSON matching this schema: ${JSON.stringify(jsonSchema)}` },
+          {
+            role: 'system',
+            content: `${system}\nReturn strictly valid JSON matching this schema: ${JSON.stringify(jsonSchema)} /no_think`,
+          },
           { role: 'user', content: user },
         ],
       },

@@ -3,13 +3,6 @@ import { conversationNameOf, conversationUrlOf, type Conversation } from './conv
 
 export type CardState = 'open' | 'closed' | 'draft';
 
-export interface IssueState {
-  readonly state: 'open' | 'closed';
-  readonly labels: readonly string[];
-}
-
-export type IssueStates = ReadonlyMap<string, IssueState>;
-
 export type IssueConversations = ReadonlyMap<string, Conversation>;
 
 export interface BoardConversation {

@@ -8,6 +8,7 @@ const ON = new Date('2026-11-23T10:40:00Z');
 class FakeGh {
   readonly calls: string[][] = [];
   labels: string[] = [];
+  epicLabels: string[] = [];
   comments: object[] = [];
   subIssues: object[] = [];
   epicSummary = { total: 4, completed: 1 };
@@ -26,7 +27,7 @@ class FakeGh {
       return JSON.stringify(this.subIssues);
     }
     if (path.endsWith('/issues/36')) {
-      return JSON.stringify({ labels: [], sub_issues_summary: this.epicSummary });
+      return JSON.stringify({ labels: this.epicLabels.map((name) => ({ name })), sub_issues_summary: this.epicSummary });
     }
     if (path.endsWith('/issues/38')) {
       return JSON.stringify({ labels: this.labels.map((name) => ({ name })) });
@@ -48,11 +49,33 @@ describe('GithubIssueSync.show', () => {
 
     const synced = await syncOver(fake).show(origin, 'implemented');
 
-    expect(synced).toEqual({ state: 'updated', on: ON.toISOString(), detail: 'issue #38 shows "implemented"' });
+    expect(synced).toEqual({
+      state: 'updated',
+      on: ON.toISOString(),
+      detail: 'issue #38 shows "implemented"; repaired GitHub drift on #38 (removed status: building)',
+    });
     expect(fake.edits()).toContainEqual([
       'issue', 'edit', '38', '-R', 'demo/site', '--add-label', 'status: implemented', '--remove-label', 'status: building',
     ]);
     expect(fake.edits()).toContainEqual(['issue', 'edit', '36', '-R', 'demo/site', '--add-label', 'status: working']);
+  });
+
+  it('should leave only one status label on the epic, replacing the stale implemented one', async () => {
+    const fake = new FakeGh();
+    fake.epicLabels = ['epic', 'status: working', 'status: implemented'];
+
+    await syncOver(fake).show(origin, 'building');
+
+    expect(fake.edits()).toContainEqual(['issue', 'edit', '36', '-R', 'demo/site', '--remove-label', 'status: implemented']);
+  });
+
+  it('should report the labels it repaired on GitHub in the detail', async () => {
+    const fake = new FakeGh();
+    fake.labels = ['status: building'];
+
+    const synced = await syncOver(fake).show(origin, 'implemented');
+
+    expect(synced.detail).toContain('repaired GitHub drift on #38 (removed status: building)');
   });
 
   it('should edit the one status comment instead of adding another', async () => {
@@ -97,12 +120,21 @@ describe('GithubIssueSync.closeBuilt', () => {
 
     const synced = await syncOver(fake).closeBuilt(origin, 'implemented');
 
-    expect(synced.detail).toBe('issue #38 closed (implemented)');
+    expect(synced.detail).toContain('issue #38 closed (implemented)');
     expect(fake.edits()).toContainEqual(['issue', 'close', '38', '-R', 'demo/site', '--reason', 'completed']);
     expect(fake.edits()).toContainEqual(['issue', 'close', '39', '-R', 'demo/site', '--reason', 'completed']);
     expect(fake.edits()).not.toContainEqual(['issue', 'close', '40', '-R', 'demo/site', '--reason', 'completed']);
     expect(fake.edits()).not.toContainEqual(['issue', 'close', '36', '-R', 'demo/site', '--reason', 'completed']);
     expect(fake.edits()).toContainEqual(['issue', 'edit', '36', '-R', 'demo/site', '--add-label', 'status: working']);
+  });
+
+  it('should clear a stale working label from the epic when it marks the epic as in progress', async () => {
+    const fake = new FakeGh();
+    fake.epicLabels = ['status: implemented', 'status: working'];
+
+    await syncOver(fake).closeBuilt(origin, 'implemented');
+
+    expect(fake.edits()).toContainEqual(['issue', 'edit', '36', '-R', 'demo/site', '--remove-label', 'status: implemented']);
   });
 });
 
@@ -116,13 +148,41 @@ describe('GithubIssueSync.closeDone', () => {
     expect(fake.edits()).toContainEqual(['issue', 'close', '38', '-R', 'demo/site', '--reason', 'completed']);
   });
 
-  it('should close the epic too once every sub-issue is done', async () => {
+  it('should never close the epic by itself, even when GitHub says every sub-issue is closed', async () => {
     const fake = new FakeGh();
     fake.epicSummary = { total: 4, completed: 4 };
 
     const synced = await syncOver(fake).closeDone(origin);
 
-    expect(synced.detail).toBe('issue #38 closed; epic #36 closed, every sub-issue is done');
+    expect(synced.detail).toBe('issue #38 closed');
+    expect(fake.edits()).not.toContainEqual(['issue', 'close', '36', '-R', 'demo/site', '--reason', 'completed']);
+  });
+});
+
+describe('GithubIssueSync.closeAbandoned', () => {
+  it('should close the issue as not planned and clear its status label', async () => {
+    const fake = new FakeGh();
+    fake.labels = ['status: working'];
+
+    const synced = await syncOver(fake).closeAbandoned(origin);
+
+    expect(synced.state).toBe('updated');
+    expect(fake.edits()).toContainEqual(['issue', 'close', '38', '-R', 'demo/site', '--reason', 'not planned']);
+    expect(fake.edits()).toContainEqual(['issue', 'edit', '38', '-R', 'demo/site', '--remove-label', 'status: working']);
+  });
+});
+
+describe('GithubIssueSync.closeEpic', () => {
+  it('should close the epic and leave it with no status label', async () => {
+    const fake = new FakeGh();
+    fake.epicLabels = ['status: working', 'status: implemented'];
+
+    const synced = await syncOver(fake).closeEpic(origin.epic);
+
+    expect(synced.detail).toBe('epic #36 closed after the commit was confirmed');
     expect(fake.edits()).toContainEqual(['issue', 'close', '36', '-R', 'demo/site', '--reason', 'completed']);
+    expect(fake.edits()).toContainEqual(
+      ['issue', 'edit', '36', '-R', 'demo/site', '--remove-label', 'status: working,status: implemented'],
+    );
   });
 });

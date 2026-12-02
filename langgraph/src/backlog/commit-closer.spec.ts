@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CommitCloser, type FinishedStory } from './commit-closer.js';
-import { IssueStateReader } from './issue-states.js';
 import type { GithubSync, IssueSync } from './issue-sync.js';
 
 const ISSUE = 'https://github.com/demo/site/issues/38';
@@ -23,16 +22,26 @@ class ClosingSync implements IssueSync {
     this.closed.push(origin.issue);
     return UPDATED;
   }
+
+  async closeAbandoned(): Promise<GithubSync> {
+    return UPDATED;
+  }
+
+  async closeEpic(): Promise<GithubSync> {
+    this.epicsClosed += 1;
+    return UPDATED;
+  }
+
+  epicsClosed = 0;
 }
 
 const finished: FinishedStory = { storyId: 'demo-1', issue: ISSUE, epic: EPIC, files: [COVER] };
-const listed = (state: string) => async () => [{ number: 38, state, labels: [] }];
 
-function closerWith(issueState: string, uncommitted: readonly string[], sync: ClosingSync): CommitCloser {
+function closerWith(databaseState: 'waiting' | 'done', uncommitted: readonly string[], sync: ClosingSync): CommitCloser {
   return new CommitCloser({
     finishedStories: () => [finished],
     uncommittedFiles: async () => new Set(uncommitted),
-    issueStates: new IssueStateReader(listed(issueState)),
+    notYetDone: async () => new Set(databaseState === 'waiting' ? [ISSUE] : []),
     issues: sync,
   });
 }
@@ -41,7 +50,7 @@ describe('CommitCloser', () => {
   it('should close the issue of a finished story once all its files are committed', async () => {
     const sync = new ClosingSync();
 
-    const closed = await closerWith('OPEN', [], sync).closeCommitted();
+    const closed = await closerWith('waiting', [], sync).closeCommitted();
 
     expect(closed).toEqual(['demo-1']);
     expect(sync.closed).toEqual([ISSUE]);
@@ -50,16 +59,24 @@ describe('CommitCloser', () => {
   it('should wait while a file of the story is still uncommitted', async () => {
     const sync = new ClosingSync();
 
-    await closerWith('OPEN', [COVER], sync).closeCommitted();
+    await closerWith('waiting', [COVER], sync).closeCommitted();
 
     expect(sync.closed).toEqual([]);
   });
 
-  it('should leave an issue that is already closed alone', async () => {
+  it('should leave a story the database already shows as done alone, whatever GitHub says', async () => {
     const sync = new ClosingSync();
 
-    await closerWith('CLOSED', [], sync).closeCommitted();
+    await closerWith('done', [], sync).closeCommitted();
 
     expect(sync.closed).toEqual([]);
+  });
+
+  it('should never close the epic: only confirm_epic_commit does', async () => {
+    const sync = new ClosingSync();
+
+    await closerWith('waiting', [], sync).closeCommitted();
+
+    expect(sync.epicsClosed).toBe(0);
   });
 });

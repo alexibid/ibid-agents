@@ -32,12 +32,18 @@ Every file listed must have been created or changed in this step.
   shows, the event or value that comes out, the state at the end. A refactor that keeps the
   behaviour must not break a test. Never spy on private members or count calls to internal
   functions. (T04)
-- Component integration is the default: one test that runs the real flow (component, state,
-  user action) with the real internal collaborators, instead of several isolated unit tests with
-  artificial mocks. TestBed with Testing Library queries. (T01)
-  - Unit tests, without TestBed, only for complex business rules and data transformations. (T03)
-  - Journey: only a critical business flow, end to end. Never a field validation or an isolated
-    visual state. (T06)
+- Follow the 4-layer test strategy (`test-browser`, `test-node`, `e2e`, `browser-qa`):
+  - `test-browser` (default): Component, DOM, and CSS integration in Vitest Browser Mode
+    (`@vitest/browser-playwright`, Chromium, never `jsdom`) with `TestBed` (only for `inject()`,
+    lifecycle, templates, or real CSS/layout) and `expect.element(...)` / `vi.waitFor(...)` /
+    Testing Library queries, running the real flow with real internal collaborators. Never write
+    `jsdom`-only polyfills (`matchMedia` stubs, `<dialog>` stubs, `getBoundingClientRect` mocks).
+    (T01, T03)
+  - `test-node`: `environment: 'node'` without `TestBed` for pure business rules, data
+    transformations, and Node tooling specs. (T01, T03)
+  - `e2e` and `browser-qa`: Playwright E2E journeys (`e2e`) and live-app exploratory verification
+    (`browser-qa`) for critical business flows and real multi-screen browser behaviour. Never a
+    field validation or an isolated visual state. (T06)
 - Choose by business impact: complex rules, data transformations and the errors a user really
   meets. There is no coverage percentage to reach. (T11)
 - Never test what the compiler already guarantees (types, missing properties, interface
@@ -54,7 +60,8 @@ Every file listed must have been created or changed in this step.
   `page.route` and fixtures, or seed an in-memory store. No test ever reaches a real API, a
   database, a local file or an installed app. (T02)
 - With signals and zoneless change detection, run effects before asserting with
-  `TestBed.flushEffects()` or `await fixture.whenStable()`. Never an artificial timeout. (T12)
+  `TestBed.flushEffects()` and `await fixture.whenStable()`, and use `expect.element(...)` /
+  `vi.waitFor(...)` in Browser Mode. Never an artificial timeout. (T12)
 - Tests are fast, independent of each other and repeatable. Dates and random values are fixed.
 - Mock data never sits inline in a spec. It lives in a sibling `<name>.mock.ts` or under
   `src/mocks/`, exported with a name that says what it is. (K01)

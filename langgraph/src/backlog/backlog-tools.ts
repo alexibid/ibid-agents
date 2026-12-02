@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { BacklogArchive } from './backlog-archive.js';
+import type { BacklogProgress } from './backlog-progress.js';
+import type { IssueStage } from './issue-stage.js';
 
 function answer(found: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(found) }] };
@@ -11,7 +13,12 @@ function refusal(error: unknown) {
   return { content: [{ type: 'text' as const, text: message }], isError: true };
 }
 
-export function registerBacklogTools(server: McpServer, archive: BacklogArchive): void {
+export function registerBacklogTools(
+  server: McpServer,
+  archive: BacklogArchive,
+  progress?: BacklogProgress,
+  notify?: () => Promise<void>,
+): void {
   server.registerTool(
     'read_backlog',
     {
@@ -42,4 +49,32 @@ export function registerBacklogTools(server: McpServer, archive: BacklogArchive)
         })
         .then(answer, refusal),
   );
+
+  if (progress !== undefined) {
+    server.registerTool(
+      'sync_backlog_state',
+      {
+        description:
+          'Update and verify an issue state in the ibid-agents PostgreSQL backlog (backlog_items) and notify the app BEFORE editing or closing the issue on GitHub.',
+        inputSchema: {
+          issueUrl: z.string().url().describe('The GitHub issue URL'),
+          workState: z.enum(['open', 'closed']).describe('Target work state in the database'),
+          stage: z
+            .enum(['building', 'implemented', 'verifying', 'blocked', 'ready-for-commit', 'stopped', 'done'])
+            .default('implemented')
+            .describe('Target stage in the database'),
+        },
+      },
+      async ({ issueUrl, workState, stage }) =>
+        (progress.reconcile ? progress.reconcile(issueUrl, workState, stage as IssueStage) : Promise.resolve(false))
+          .then(async (verified) => {
+            if (!verified) {
+              throw new Error(`Database verification failed for ${issueUrl} (expected ${workState}). Do not update GitHub yet.`);
+            }
+            await notify?.();
+            return { verified: true, issueUrl, workState, stage };
+          })
+          .then(answer, refusal),
+    );
+  }
 }

@@ -15,8 +15,8 @@ export function withBackgroundTests<T extends Record<string, unknown>>(payload: 
   if (runner === undefined) {
     return payload;
   }
-  const completed = runner.drainCompleted();
-  return completed.length === 0 ? payload : { ...payload, backgroundTests: completed };
+  const failed = runner.drainCompleted().filter((job) => job.status === 'failed');
+  return failed.length === 0 ? payload : { ...payload, backgroundTests: failed };
 }
 
 export function registerBackgroundTestTools(server: McpServer, runner: BackgroundTestRunner): void {

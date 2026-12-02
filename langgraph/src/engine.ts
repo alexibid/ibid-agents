@@ -9,12 +9,14 @@ import type { AgentRunFlow } from './agent-runs/agent-run-flow.js';
 import { registerAgentRunTools } from './agent-runs/agent-run-tools.js';
 import { decisionRunsIn } from './agent-runs/decision-issues.js';
 import { PostgresBacklogArchive } from './backlog/backlog-archive.js';
+import { PostgresBacklogProgress } from './backlog/backlog-progress.js';
+import { EpicProgressReader } from './backlog/epic-progress.js';
 import { registerBacklogTools } from './backlog/backlog-tools.js';
 import { agentRunFlowOf } from './agent-runs/setup.js';
 import { buildCoachGraph } from './coach/graph.js';
 import { CoachFlow, type CoachReport } from './coach-flow.js';
 import { agentRunsStateFile, readConfiguration } from './configuration.js';
-import { observedGithubSync } from './backlog/observed-issue-sync.js';
+import { observedGithubSync, tellMonitorSomethingChanged } from './backlog/observed-issue-sync.js';
 import { changeTrackerOf, WorkspaceChanges } from './checks/workspace-changes.js';
 import { CheckpointActiveStories } from './flow/checkpoint-active-stories.js';
 import { buildFlowGraph } from './flow/graph.js';
@@ -127,12 +129,13 @@ function registerCoachTools(server: McpServer, coachFlow: CoachFlow): void {
 
 const server = new McpServer({ name: 'ibid-langgraph', version: '0.1.0' });
 const agentRuns = await agentRunFlowOf(database);
+const localLlm = createLocalLlmClient();
 const backgroundTests = new BackgroundTestRunner({
   workspaceRoot: readConfiguration().workspaceRoot,
-  localLlm: createLocalLlmClient(),
+  localLlm,
 });
 const { storyFlow, coachFlow, workspace } = await createFlows(agentRuns, backgroundTests);
-registerStoryTools(server, storyFlow, workspace, undefined, backgroundTests);
+registerStoryTools(server, storyFlow, workspace, new EpicProgressReader(new PostgresBacklogArchive(database)), backgroundTests, localLlm);
 registerBackgroundTestTools(server, backgroundTests);
 registerCoachTools(server, coachFlow);
 server.registerTool(
@@ -151,7 +154,7 @@ server.registerTool(
 registerMemoryTools(server, new PostgresNoteArchive(database));
 registerHandoffTools(server, new PostgresHandoffArchive(database));
 registerAgentRunTools(server, agentRuns, (attempt) => ensureCommitConfirmedBeforeIssueWork(storyFlow, workspace, attempt), backgroundTests);
-registerBacklogTools(server, new PostgresBacklogArchive(database));
+registerBacklogTools(server, new PostgresBacklogArchive(database), new PostgresBacklogProgress(database), tellMonitorSomethingChanged);
 await server.connect(new StdioServerTransport());
 
 const activity = new ActivityRecorder(activityFileOf(ACTIVITY_DIRECTORY, process.ppid));

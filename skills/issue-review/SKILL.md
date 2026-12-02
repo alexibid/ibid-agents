@@ -26,9 +26,11 @@ flow so it never waits for an approval it does not need.
 
 ## Tools
 
-- `sync_github`, `story_status` and `read_backlog` on `ibid-langgraph`.
+- `sync_github`, `sync_backlog_state`, `story_status` and `read_backlog` on `ibid-langgraph`.
 - `gh issue list`, `gh issue view`, `gh issue edit`, `gh issue close`, `gh api` for sub-issues.
 - `git log` and reading the code, to find the evidence.
+
+Always update and verify the `ibid-agents` database first via `sync_backlog_state` before closing or reopening an issue on GitHub — GitHub always comes last.
 
 ## Flow
 

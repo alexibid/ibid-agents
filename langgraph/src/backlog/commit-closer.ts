@@ -1,6 +1,4 @@
-import type { IssueStateReader } from './issue-states.js';
 import type { IssueSync } from './issue-sync.js';
-import { addressOf } from './issue-sync.js';
 
 export interface FinishedStory {
   readonly storyId: string;
@@ -12,7 +10,7 @@ export interface FinishedStory {
 export interface CommitCloserParts {
   readonly finishedStories: () => readonly FinishedStory[];
   readonly uncommittedFiles: () => Promise<ReadonlySet<string>>;
-  readonly issueStates: IssueStateReader;
+  readonly notYetDone: (issues: readonly string[]) => Promise<ReadonlySet<string>>;
   readonly issues: IssueSync;
 }
 
@@ -24,21 +22,14 @@ export class CommitCloser {
     if (linked.length === 0) {
       return [];
     }
-    const states = await this.parts.issueStates.statesOf(linked.flatMap(({ issue }) => repositoryOf(issue)));
+    const waiting = await this.parts.notYetDone(linked.map(({ issue }) => issue));
     const uncommitted = await this.parts.uncommittedFiles();
     const committed = linked.filter(
-      ({ issue, epic, files }) =>
-        (states.get(issue)?.state === 'open' || (epic !== '' && states.get(epic)?.state === 'open')) &&
-        files.every((file) => !uncommitted.has(file)),
+      ({ issue, files }) => waiting.has(issue) && files.every((file) => !uncommitted.has(file)),
     );
     for (const story of committed) {
       await this.parts.issues.closeDone({ issue: story.issue, epic: story.epic });
     }
     return committed.map(({ storyId }) => storyId);
   }
-}
-
-function repositoryOf(issue: string): string[] {
-  const address = addressOf(issue);
-  return address === undefined ? [] : [address.repository];
 }

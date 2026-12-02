@@ -48,6 +48,7 @@ class VersionedTree implements ChangeTracker {
 class RecordingSync implements IssueSync {
   readonly built: string[] = [];
   readonly closed: string[] = [];
+  readonly epicsClosed: string[] = [];
 
   async show(_origin: unknown, _stage: IssueStage): Promise<GithubSync> {
     return UPDATED;
@@ -60,6 +61,15 @@ class RecordingSync implements IssueSync {
 
   async closeDone(origin: { readonly issue: string }): Promise<GithubSync> {
     this.closed.push(origin.issue);
+    return UPDATED;
+  }
+
+  async closeAbandoned(): Promise<GithubSync> {
+    return UPDATED;
+  }
+
+  async closeEpic(epic: string): Promise<GithubSync> {
+    this.epicsClosed.push(epic);
     return UPDATED;
   }
 }
@@ -157,6 +167,25 @@ describe('StoryFlow epic commit', () => {
     await expect(flow.confirmEpicCommit(EPIC, [s1, s2, epicRun.storyId], async () => [TS_1])).rejects.toThrow(StoryNotCommittedError);
     await flow.confirmEpicCommit(EPIC, [s1, s2, epicRun.storyId], async () => []);
     expect(sync.closed).toEqual([ISSUE_1, ISSUE_2]);
+    expect(sync.epicsClosed).toEqual([EPIC]);
+  });
+
+  it('should not close the epic when the commit is not confirmed', async () => {
+    const s1 = await buildReadyStory(ISSUE_1, 'Form fields', 'Fields validate input', [TS_1, SPEC_1]);
+    const s2 = await buildReadyStory(ISSUE_2, 'Feedback banner', 'Banner announces submission', [TS_2, SPEC_2]);
+    const epicRun = await flow.advanceEpicToCommit(EPIC, [s1, s2]);
+    await writeEpicTests(epicRun.storyId);
+    await flow.submit(epicRun.storyId, {
+      criteria: [
+        { criterion: 'Fields validate input', test: 'validates', proven: true },
+        { criterion: 'Banner announces submission', test: 'announces', proven: true },
+      ],
+    });
+    await flow.submit(epicRun.storyId, { findings: [] });
+
+    await expect(flow.confirmEpicCommit(EPIC, [s1, s2, epicRun.storyId], async () => [TS_1])).rejects.toThrow(StoryNotCommittedError);
+
+    expect(sync.epicsClosed).toEqual([]);
   });
 
   it('should observe a pending quick-change ui edit on epic commit and pull browser-qa and ux-critique into the run', async () => {
@@ -244,11 +273,10 @@ describe('StoryFlow epic commit', () => {
       expect(afterE2eFix.status).toBe('working');
       expect(afterE2eFix.phase).toBe('commit');
       expect(afterE2eFix.next === 'nothing' ? '' : afterE2eFix.next.step).toBe('browser-qa');
-      expect(afterE2eFix.history.slice(-5).map(({ step, details }) => [step, details])).toEqual([
+      expect(afterE2eFix.history.slice(-4).map(({ step, details }) => [step, details])).toEqual([
         ['build', [ONLY_TESTS_CHANGED]],
         ['lint', []],
         ['author-tests', [TESTS_KEPT]],
-        ['unit-tests', [CHECK_UNCHANGED]],
         ['validate-tests', [VALIDATION_KEPT]],
       ]);
     }

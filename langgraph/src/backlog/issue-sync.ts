@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { StoryOrigin } from '../flow/state.js';
-import { isObject, numberIn, objectIn, textIn } from '../usage/json-reading.js';
+import { isObject, numberIn, textIn } from '../usage/json-reading.js';
 import type { Conversation } from './conversation.js';
 import {
   ALL_STATUS_LABELS,
@@ -26,6 +26,8 @@ export interface IssueSync {
   show(origin: StoryOrigin, stage: IssueStage): Promise<GithubSync>;
   closeBuilt(origin: StoryOrigin, stage: 'implemented' | 'ready-for-commit'): Promise<GithubSync>;
   closeDone(origin: StoryOrigin): Promise<GithubSync>;
+  closeAbandoned(origin: StoryOrigin): Promise<GithubSync>;
+  closeEpic(epic: string): Promise<GithubSync>;
 }
 
 interface IssueAddress {
@@ -41,6 +43,8 @@ export const NOT_SYNCING: IssueSync = {
   show: async () => notLinked(),
   closeBuilt: async () => notLinked(),
   closeDone: async () => notLinked(),
+  closeAbandoned: async () => notLinked(),
+  closeEpic: async () => notLinked(),
 };
 
 export class GithubIssueSync implements IssueSync {
@@ -53,42 +57,58 @@ export class GithubIssueSync implements IssueSync {
 
   async show(origin: StoryOrigin, stage: IssueStage): Promise<GithubSync> {
     return this.synced(origin, async (story) => {
-      await this.labelStage(story, stage);
+      const repaired = await this.labelStage(story, stage);
       await this.writeStatusComment(story, stage, origin.conversation);
       if (stage === 'building') {
         await this.labelOpenSubIssues(story);
       }
       const epic = addressOf(origin.epic);
       if (epic !== undefined && stage !== 'stopped') {
-        await this.addLabel(epic, WORKING_LABEL);
+        await this.labelEpicWorking(epic);
       }
-      return `issue #${story.number} shows "${stage}"`;
+      return `issue #${story.number} shows "${stage}"${repaired}`;
     });
   }
 
   async closeBuilt(origin: StoryOrigin, stage: 'implemented' | 'ready-for-commit'): Promise<GithubSync> {
     return this.synced(origin, async (story) => {
-      await this.labelStage(story, stage);
+      const repaired = await this.labelStage(story, stage);
       await this.writeStatusComment(story, stage, origin.conversation);
       await this.gh(['issue', 'close', story.number, '-R', story.repository, '--reason', 'completed']);
       await this.closeSubIssues(story);
       const epic = addressOf(origin.epic);
       if (epic !== undefined) {
-        await this.addLabel(epic, WORKING_LABEL);
+        await this.labelEpicWorking(epic);
       }
-      return `issue #${story.number} closed (${stage})`;
+      return `issue #${story.number} closed (${stage})${repaired}`;
     });
   }
 
   async closeDone(origin: StoryOrigin): Promise<GithubSync> {
     return this.synced(origin, async (story) => {
-      await this.labelStage(story, 'done');
+      const repaired = await this.labelStage(story, 'done');
       await this.writeStatusComment(story, 'done');
       await this.gh(['issue', 'close', story.number, '-R', story.repository, '--reason', 'completed']);
       await this.closeSubIssues(story);
-      const epic = addressOf(origin.epic);
-      const epicClosed = epic !== undefined && (await this.closeEpicWhenComplete(epic));
-      return `issue #${story.number} closed${epicClosed ? `; epic #${epic?.number} closed, every sub-issue is done` : ''}`;
+      return `issue #${story.number} closed${repaired}`;
+    });
+  }
+
+  async closeAbandoned(origin: StoryOrigin): Promise<GithubSync> {
+    return this.synced(origin, async (story) => {
+      const repaired = await this.labelStage(story, 'stopped');
+      await this.writeStatusComment(story, 'stopped', origin.conversation);
+      await this.gh(['issue', 'close', story.number, '-R', story.repository, '--reason', 'not planned']);
+      return `issue #${story.number} closed as not planned (story abandoned)${repaired}`;
+    });
+  }
+
+  async closeEpic(epic: string): Promise<GithubSync> {
+    return this.synced({ issue: epic, epic: '' }, async (head) => {
+      await this.labelStage(head, 'done');
+      await this.writeStatusComment(head, 'done');
+      await this.gh(['issue', 'close', head.number, '-R', head.repository, '--reason', 'completed']);
+      return `epic #${head.number} closed after the commit was confirmed`;
     });
   }
 
@@ -104,7 +124,7 @@ export class GithubIssueSync implements IssueSync {
     }
   }
 
-  private async labelStage(issue: IssueAddress, stage: IssueStage): Promise<void> {
+  private async labelStage(issue: IssueAddress, stage: IssueStage): Promise<string> {
     await this.prepareLabels(issue.repository);
     const wanted = labelOf(stage);
     const current = labelsIn(JSON.parse(await this.gh(['api', apiPathOf(issue)])));
@@ -116,11 +136,11 @@ export class GithubIssueSync implements IssueSync {
     if (edits.length > 0) {
       await this.gh(['issue', 'edit', issue.number, '-R', issue.repository, ...edits]);
     }
+    return stale.length === 0 ? '' : `; repaired GitHub drift on #${issue.number} (removed ${stale.join(', ')})`;
   }
 
-  private async addLabel(issue: IssueAddress, label: StageLabel): Promise<void> {
-    await this.prepareLabels(issue.repository);
-    await this.gh(['issue', 'edit', issue.number, '-R', issue.repository, '--add-label', label.name]);
+  private async labelEpicWorking(epic: IssueAddress): Promise<void> {
+    await this.labelStage(epic, 'building');
   }
 
   private async writeStatusComment(issue: IssueAddress, stage: IssueStage, conversation?: Conversation): Promise<void> {
@@ -139,7 +159,7 @@ export class GithubIssueSync implements IssueSync {
 
   private async labelOpenSubIssues(story: IssueAddress): Promise<void> {
     for (const number of await this.openSubIssueNumbers(story)) {
-      await this.addLabel({ repository: story.repository, number: String(number) }, WORKING_LABEL);
+      await this.labelStage({ repository: story.repository, number: String(number) }, 'building');
     }
   }
 
@@ -167,16 +187,6 @@ export class GithubIssueSync implements IssueSync {
         await this.gh(['issue', 'close', String(subNumber), '-R', story.repository, '--reason', 'completed']);
       }
     }
-  }
-
-  private async closeEpicWhenComplete(epic: IssueAddress): Promise<boolean> {
-    const summary = objectIn(asObject(JSON.parse(await this.gh(['api', apiPathOf(epic)]))), 'sub_issues_summary');
-    const total = numberIn(summary, 'total');
-    if (total === 0 || numberIn(summary, 'completed') < total) {
-      return false;
-    }
-    await this.gh(['issue', 'close', epic.number, '-R', epic.repository, '--reason', 'completed']);
-    return true;
   }
 
   private async prepareLabels(repository: string): Promise<void> {

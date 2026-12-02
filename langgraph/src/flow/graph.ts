@@ -169,14 +169,28 @@ export function buildFlowGraph(dependencies: FlowDependencies, checkpointer?: Ba
     const ownChanged = specFiles.length > 0 ? await storyChanges(state, config, { extraOwn: specFiles }) : changedFiles;
     const result = await judgedHandBack(step, evidence, state, ownChanged);
     if (result.passed && (step === 'implement' || step === 'author-tests')) {
+      const changedPaths = ownChanged.map(({ file }) => file);
+      const storyId = storyIdOf(config);
       const unitTestCommand = state.sheet.commands['unit-tests'];
       if (unitTestCommand !== undefined) {
         void dependencies.backgroundTests
           ?.enqueue({
             project: state.story.project,
             command: unitTestCommand,
-            files: ownChanged.map(({ file }) => file),
-            storyId: storyIdOf(config),
+            files: changedPaths,
+            storyId,
+            useWorktree: true,
+          })
+          .catch(() => undefined);
+      }
+      const journeyCommand = state.sheet.commands['journey']?.replace('<journey>', state.plan.journey);
+      if (journeyCommand !== undefined && state.plan.journey !== '') {
+        void dependencies.backgroundTests
+          ?.enqueue({
+            project: state.story.project,
+            command: journeyCommand,
+            files: changedPaths,
+            storyId,
             useWorktree: true,
           })
           .catch(() => undefined);

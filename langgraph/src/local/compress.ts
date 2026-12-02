@@ -23,7 +23,7 @@ export async function compressCommandFailure(
   }
   const result = await localLlm.invokeStructured(
     FailureSummarySchema,
-    'Extract the root cause and failing files/errors from the command log. Return strict JSON only.',
+    'Extract ONLY the exact failing tests, file paths, line numbers, and verbatim error messages from the command log. Never guess, infer, or invent causes not written in the log. Return strict JSON only.',
     `Command: ${command}\n\nLog:\n${outputTail}`,
   );
   if (!result.ok) {

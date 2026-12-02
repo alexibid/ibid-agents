@@ -33,6 +33,20 @@ class RecordingSync implements IssueSync {
     this.closed += 1;
     return UPDATED;
   }
+
+  async closeAbandoned(): Promise<GithubSync> {
+    this.stages.push('stopped');
+    this.abandoned += 1;
+    return UPDATED;
+  }
+
+  readonly epicsClosed: string[] = [];
+  abandoned = 0;
+
+  async closeEpic(epic: string): Promise<GithubSync> {
+    this.epicsClosed.push(epic);
+    return UPDATED;
+  }
 }
 
 const coverChanged: ChangeTracker = {
@@ -109,5 +123,39 @@ describe('StoryFlow keeping GitHub up to date', () => {
     await flow.resync(storyId, []);
 
     expect(sync.closed).toBe(1);
+  });
+
+  it('should close the backlog row and the issue of an abandoned story, not just relabel it', async () => {
+    const sync = new RecordingSync();
+    const flow = flowWith(sync, always('implement'));
+    const { storyId } = await flow.startStory(story, origin);
+
+    const abandoned = await flow.abandon(storyId);
+
+    expect(abandoned.status).toBe('abandoned');
+    expect(sync.abandoned).toBe(1);
+  });
+
+  it('should close the row again when an already abandoned story is abandoned a second time', async () => {
+    const sync = new RecordingSync();
+    const flow = flowWith(sync, always('implement'));
+    const { storyId } = await flow.startStory(story, origin);
+    await flow.abandon(storyId);
+
+    await flow.abandon(storyId);
+
+    expect(sync.abandoned).toBe(2);
+  });
+
+  it('should close the row of an abandoned story found while syncing every issue', async () => {
+    const sync = new RecordingSync();
+    const flow = flowWith(sync, always('implement'));
+    const { storyId } = await flow.startStory(story, origin);
+    await flow.abandon(storyId);
+    sync.abandoned = 0;
+
+    await flow.resync(storyId, []);
+
+    expect(sync.abandoned).toBe(1);
   });
 });
