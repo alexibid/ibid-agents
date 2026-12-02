@@ -7,6 +7,7 @@ import { UNREADABLE_EPICS, type EpicProgress, type EpicProgressReader } from '..
 import { setAntigravityTitle } from '../session/antigravity-title.js';
 import type { BackgroundTestRunner } from '../local/background-test-runner.js';
 import { withBackgroundTests } from '../local/background-test-tools.js';
+import { compressCommandFailure } from '../local/compress.js';
 import type { LocalLlmClient } from '../local/local-llm.js';
 import { formatStoryStatus } from '../local/status-formatter.js';
 import type { StoryFlow, StoryReport } from '../story-flow.js';
@@ -27,6 +28,9 @@ const issueUrl = z.string().url().describe('The GitHub issue of the story, such 
 const epicUrl = z.string().default('').describe('The GitHub issue of the epic the story belongs to, or empty when it has none');
 const SCREEN_CONDITIONS = ['ui', 'behaviour', 'figures', 'workflows'] as const;
 
+const EPIC_CACHE_TTL_MS = 60_000;
+const MAX_DETAIL_CHARS = 2000;
+
 export function registerStoryTools(
   server: McpServer,
   storyFlow: StoryFlow,
@@ -35,18 +39,36 @@ export function registerStoryTools(
   backgroundTests?: BackgroundTestRunner,
   localLlm?: LocalLlmClient,
 ): void {
+  const epicCache = new Map<string, { readonly value: EpicReading; readonly expiresAt: number }>();
+
+  const cachedEpicOf = async (origin: StoryOrigin): Promise<EpicReading> => {
+    if (origin.epic === '') {
+      return 'no epic';
+    }
+    const cached = epicCache.get(origin.epic);
+    if (cached !== undefined && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+    const fresh = await epicOf(origin, epics);
+    epicCache.set(origin.epic, { value: fresh, expiresAt: Date.now() + EPIC_CACHE_TTL_MS });
+    return fresh;
+  };
+
   const answer = async (report: StoryReport) => {
-    const epic = await epicOf(report.origin, epics);
-    const enriched = withBackgroundTests({ ...report, epic }, backgroundTests);
+    const epic = await cachedEpicOf(report.origin);
+    const compacted = await compressOversizedReport(report, localLlm);
+    const enriched = withBackgroundTests({ ...compacted, epic }, backgroundTests);
     const statusUpdate = localLlm
-      ? await formatStoryStatus(report, epic, enriched.backgroundTests ?? [], localLlm)
+      ? await formatStoryStatus(compacted, epic, enriched.backgroundTests ?? [], localLlm)
       : undefined;
     return text(statusUpdate === undefined ? enriched : { ...enriched, statusUpdate });
   };
   const compactWithTests = async (report: StoryReport) => {
-    const enriched = withBackgroundTests(slimReport(report) as unknown as Record<string, unknown>, backgroundTests);
+    const epic = await cachedEpicOf(report.origin);
+    const compacted = await compressOversizedReport(report, localLlm);
+    const enriched = withBackgroundTests(slimReport(compacted) as unknown as Record<string, unknown>, backgroundTests);
     const statusUpdate = localLlm
-      ? await formatStoryStatus(report, 'no epic', enriched.backgroundTests ?? [], localLlm)
+      ? await formatStoryStatus(compacted, epic, enriched.backgroundTests ?? [], localLlm)
       : undefined;
     return compactText(statusUpdate === undefined ? enriched : { ...enriched, statusUpdate });
   };
@@ -297,6 +319,24 @@ async function epicOf(origin: StoryOrigin, epics: Pick<EpicProgressReader, 'prog
     return 'no epic';
   }
   return epics.progressOf(origin.epic).catch(() => 'unreadable' as const);
+}
+
+async function compressOversizedReport(report: StoryReport, localLlm?: LocalLlmClient): Promise<StoryReport> {
+  if (localLlm === undefined || report.next === 'nothing' || report.next.lastResult === 'none') {
+    return report;
+  }
+  const joined = report.next.lastResult.details.join('\n');
+  if (joined.length <= MAX_DETAIL_CHARS) {
+    return report;
+  }
+  const summary = await compressCommandFailure(report.next.lastResult.step, joined, localLlm);
+  return {
+    ...report,
+    next: {
+      ...report.next,
+      lastResult: { ...report.next.lastResult, details: [summary] },
+    },
+  };
 }
 
 function slimReport(report: StoryReport): StoryReport {

@@ -151,8 +151,9 @@ server.registerTool(
       refusal,
     ),
 );
-registerMemoryTools(server, new PostgresNoteArchive(database));
-registerHandoffTools(server, new PostgresHandoffArchive(database));
+const notes = new PostgresNoteArchive(database);
+registerMemoryTools(server, notes);
+registerHandoffTools(server, new PostgresHandoffArchive(database), { localLlm, notes });
 registerAgentRunTools(server, agentRuns, (attempt) => ensureCommitConfirmedBeforeIssueWork(storyFlow, workspace, attempt), backgroundTests);
 registerBacklogTools(server, new PostgresBacklogArchive(database), new PostgresBacklogProgress(database), tellMonitorSomethingChanged);
 await server.connect(new StdioServerTransport());

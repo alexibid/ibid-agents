@@ -1,7 +1,9 @@
 import { stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
+import { z } from 'zod';
 import type { FieldKind, FlowStep } from './definition.js';
 import { draftsIn, epicSizeProblems, parsedDraft, parsedLinks, type BacklogDraft } from '../backlog/backlog.js';
+import type { LocalLlmClient } from '../local/local-llm.js';
 import { existsForSignedInUser } from './github-link.js';
 import { failedRunProblem } from './ci-run.js';
 import { DISCOVERY_REVIEW_EXAMPLE, discoveryReviewProblem, uncoveredRulesProblem } from './discovery-review.js';
@@ -41,7 +43,33 @@ const CHECKS: Readonly<Record<FieldKind, Check>> = {
   'discovery-review': async (value) => discoveryReviewProblem(value),
 };
 
-export async function judgeHandBack(step: FlowStep, handedBack: unknown, earlier: Earlier = {}): Promise<Verdict> {
+const NormalizedHandBackSchema = z.object({
+  handBack: z.record(z.string(), z.unknown()),
+});
+
+export async function judgeHandBack(
+  step: FlowStep,
+  handedBack: unknown,
+  earlier: Earlier = {},
+  localLlm?: LocalLlmClient,
+): Promise<Verdict> {
+  const details = await evaluateHandBack(step, handedBack, earlier);
+  if (details.length === 0 || localLlm === undefined) {
+    return { passed: details.length === 0, details };
+  }
+  const normalized = await localLlm.invokeStructured(
+    NormalizedHandBackSchema,
+    'Coerce and normalize the given handBack object to match the expected field shapes without inventing any facts, URLs, or file paths. Return strict JSON only.',
+    JSON.stringify({ expectedShape: handBackShapeOf(step), handBack: handedBack, problems: details }),
+  );
+  if (!normalized.ok) {
+    return { passed: false, details };
+  }
+  const retried = await evaluateHandBack(step, normalized.data.handBack, earlier);
+  return { passed: retried.length === 0, details: retried.length === 0 ? [] : details };
+}
+
+async function evaluateHandBack(step: FlowStep, handedBack: unknown, earlier: Earlier): Promise<string[]> {
   const given = typeof handedBack === 'object' && handedBack !== null ? (handedBack as Readonly<Record<string, unknown>>) : {};
   const problems = await Promise.all(
     Object.entries(step.fields).map(async ([field, kind]) => {
@@ -49,8 +77,7 @@ export async function judgeHandBack(step: FlowStep, handedBack: unknown, earlier
       return problem === OK ? OK : `"${field}" ${problem}.`;
     }),
   );
-  const details = problems.filter((problem) => problem !== OK);
-  return { passed: details.length === 0, details };
+  return problems.filter((problem) => problem !== OK);
 }
 
 export function handBackShapeOf(step: FlowStep): string {

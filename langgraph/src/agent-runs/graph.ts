@@ -2,6 +2,7 @@ import { END, START, StateGraph, interrupt, type BaseCheckpointSaver } from '@la
 import { followUpFor } from './decision-issues.js';
 import type { AgentFlowDefinition, FlowStep } from './definition.js';
 import { handBackShapeOf, judgeHandBack } from './judge.js';
+import { createLocalLlmClient, type LocalLlmClient } from '../local/local-llm.js';
 import { followingStep, possibleFollowers, routeProblems } from './routes.js';
 import { AgentRunState, type AgentRunStateUpdate, type AgentRunStateValue } from './state.js';
 
@@ -22,12 +23,16 @@ export interface RunInstruction {
 export const MAX_ATTEMPTS = 3;
 const USER = 'user';
 
-export function buildAgentRunGraph(definition: AgentFlowDefinition, checkpointer?: BaseCheckpointSaver) {
+export function buildAgentRunGraph(
+  definition: AgentFlowDefinition,
+  checkpointer?: BaseCheckpointSaver,
+  localLlm: LocalLlmClient = createLocalLlmClient(),
+) {
   const steps = definition.steps;
   const graph = new StateGraph(AgentRunState);
 
   steps.forEach((step) => {
-    graph.addNode(step.id, async (state: AgentRunStateValue) => runStep(definition, step, state));
+    graph.addNode(step.id, async (state: AgentRunStateValue) => runStep(definition, step, state, localLlm));
   });
 
   steps.forEach((step) => {
@@ -45,9 +50,10 @@ async function runStep(
   definition: AgentFlowDefinition,
   step: FlowStep,
   state: AgentRunStateValue,
+  localLlm: LocalLlmClient,
 ): Promise<AgentRunStateUpdate> {
   const handedBack: unknown = interrupt(instructionFor(definition, step, state));
-  const judged = await judgeHandBack(step, handedBack, state.results);
+  const judged = await judgeHandBack(step, handedBack, state.results, localLlm);
   const details = [...judged.details, ...routeProblems(definition, step, handedBack)];
   if (details.length === 0) {
     const last = followingStep(definition, step, { ...state.results, [step.id]: handedBack }) === undefined;

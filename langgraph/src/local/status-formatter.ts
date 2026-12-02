@@ -53,7 +53,8 @@ function headerLines(report: StoryReport, epic: EpicReading): string[] {
       lines.push(`📘 Épico: ${epic.title} — ${epicProgressText(epic)} (${issueTag(report.origin.epic)})`);
     }
   }
-  lines.push(`📄 Story: ${report.storyId} (${report.project ?? ''}) — ${phaseLabel(report)} (${issueTag(report.origin.issue)})`);
+  const storyRef = issueTag(report.origin.issue || report.origin.epic);
+  lines.push(`📄 Story: ${report.storyId} (${report.project ?? ''}) — ${phaseLabel(report)}${storyRef === '' ? '' : ` (${storyRef})`}`);
   lines.push(githubLine(report));
   return lines;
 }
@@ -113,5 +114,5 @@ function githubLine(report: StoryReport): string {
 
 function issueTag(url: string): string {
   const number = url.split('/').pop() ?? '';
-  return number === '' ? '#?' : `#${number}`;
+  return number === '' ? '' : `#${number}`;
 }
