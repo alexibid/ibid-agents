@@ -115,7 +115,7 @@ async function chosenMembers(
 }
 
 function isCommitReadyMember(member: EpicMember): boolean {
-  return member.status === 'ready-for-commit' || (member.status === 'working' && member.commitRequested);
+  return member.status === 'implemented' || (member.status === 'working' && member.commitRequested);
 }
 
 async function hasUncommittedFiles(

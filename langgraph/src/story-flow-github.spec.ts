@@ -23,7 +23,7 @@ class RecordingSync implements IssueSync {
     return UPDATED;
   }
 
-  async closeBuilt(_origin: unknown, stage: 'ready-for-commit' | 'awaiting-commit'): Promise<GithubSync> {
+  async closeBuilt(_origin: unknown, stage: 'implemented' | 'ready-for-commit'): Promise<GithubSync> {
     this.stages.push(stage);
     this.built += 1;
     return UPDATED;
@@ -71,7 +71,7 @@ describe('StoryFlow keeping GitHub up to date', () => {
 
     const built = await flow.submit(storyId, { summary: 'opened the cover' });
 
-    expect(sync.stages).toEqual(['building', 'ready-for-commit']);
+    expect(sync.stages).toEqual(['building', 'implemented']);
     expect(sync.built).toBe(1);
     expect(built.github).toEqual(UPDATED);
   });

@@ -53,8 +53,8 @@ export class StoryNotWaitingError extends Error {
 
 const RECURSION_LIMIT = 200;
 const RESUMABLE: ReadonlySet<StoryStatus> = new Set(['needs-user']);
-const HOLDABLE: ReadonlySet<StoryStatus> = new Set(['working', 'ready-for-commit']);
-const ADVANCEABLE: ReadonlySet<StoryStatus> = new Set(['working', 'ready-for-commit', 'finished']);
+const HOLDABLE: ReadonlySet<StoryStatus> = new Set(['working', 'implemented']);
+const ADVANCEABLE: ReadonlySet<StoryStatus> = new Set(['working', 'implemented', 'finished']);
 
 const NOT_CHECKED: GithubSync = { state: 'not checked', on: '', detail: 'GitHub was not updated since the flow engine started' };
 
@@ -129,11 +129,11 @@ export class StoryFlow {
   async holdForCommit(storyId: string): Promise<StoryReport> {
     const before = await this.report(storyId);
     if (!HOLDABLE.has(before.status)) {
-      throw new StoryNotWaitingError(storyId, before.status, 'working or ready-for-commit');
+      throw new StoryNotWaitingError(storyId, before.status, 'working or implemented');
     }
     await this.graph.updateState(
       configOf(storyId),
-      { commitRequested: false, status: 'ready-for-commit' },
+      { commitRequested: false, status: 'implemented' },
       before.next === 'nothing' ? lastNodeOf(before) : undefined,
     );
     const after = await this.synced(await this.report(storyId), stageOfReport(before));
@@ -175,7 +175,7 @@ export class StoryFlow {
     const stage = stageOfReport(report);
     const github = committed
       ? await this.issues.closeDone(report.origin)
-      : stage === 'ready-for-commit' || stage === 'awaiting-commit'
+      : stage === 'implemented' || stage === 'ready-for-commit'
         ? await this.issues.closeBuilt(report.origin, stage)
         : await this.issues.show(report.origin, stage);
     this.lastSync.set(storyId, github);
@@ -228,7 +228,7 @@ export class StoryFlow {
       return report;
     }
     const github =
-      stage === 'ready-for-commit' || stage === 'awaiting-commit'
+      stage === 'implemented' || stage === 'ready-for-commit'
         ? await this.issues.closeBuilt(report.origin, stage)
         : await this.issues.show(report.origin, stage);
     this.lastSync.set(report.storyId, github);
@@ -243,7 +243,9 @@ export class StoryFlow {
     }
     const pending = snapshot.tasks.flatMap((task) => task.interrupts).at(0);
     const heldForCommit = pending !== undefined && waitsForTheCommit(pending.value, state);
-    const status = heldForCommit ? 'ready-for-commit' : (state.status ?? 'planning');
+    const rawStatus = state.status as string | undefined;
+    const normalized = rawStatus === 'ready-for-commit' ? 'implemented' : (state.status ?? 'planning');
+    const status = heldForCommit ? 'implemented' : normalized;
     const epicMembers = state.epicMembers ?? [];
     return {
       storyId,

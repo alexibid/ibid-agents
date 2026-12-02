@@ -90,4 +90,25 @@ describe('BacklogKeeper', () => {
       false,
     );
   });
+
+  it('should close backlog items in the database when closedIssues is handed back', async () => {
+    const closed: Array<{ issue: string; stage: string }> = [];
+    const progress = {
+      shows: async () => undefined,
+      closes: async (issue: string, stage: string) => {
+        closed.push({ issue, stage });
+      },
+    };
+    const keeper = new BacklogKeeper(new ArchiveSpy(), progress);
+
+    const kept = await keeper.keep({
+      runId: 'ir~1',
+      step: step({ closedIssues: 'optional-urls' }),
+      handedBack: { closedIssues: ['https://github.com/demo/site/issues/120'] },
+      earlier: {},
+    });
+
+    expect(kept).toBe(true);
+    expect(closed).toEqual([{ issue: 'https://github.com/demo/site/issues/120', stage: 'implemented' }]);
+  });
 });

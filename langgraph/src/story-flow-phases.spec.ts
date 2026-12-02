@@ -72,7 +72,7 @@ describe('StoryFlow phases', () => {
 
     const built = await flow.submit(storyId, { summary: 'opened the cover' });
 
-    expect(built.status).toBe('ready-for-commit');
+    expect(built.status).toBe('implemented');
     expect(built.next).toBe('nothing');
     expect(built.remainingSteps).toEqual(['author-tests', 'validate-tests', 'review']);
   });

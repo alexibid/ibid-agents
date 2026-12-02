@@ -130,7 +130,7 @@ describe('StoryFlow commit phase stays in commit and never stops on MAX_ATTEMPTS
     const held = await flow.holdForCommit(storyId);
     const again = await flow.advanceToCommit(storyId);
 
-    expect(held.status).toBe('ready-for-commit');
+    expect(held.status).toBe('implemented');
     expect(held.next).toBe('nothing');
     expect(stepOf(again)).toBe('validate-tests');
   });

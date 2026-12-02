@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
 import { PostgresBacklogArchive } from '../backlog/backlog-archive.js';
 import { BacklogKeeper } from '../backlog/backlog-keeper.js';
+import { PostgresBacklogProgress } from '../backlog/backlog-progress.js';
 import type { IssueSync } from '../backlog/issue-sync.js';
 import { observedGithubSync } from '../backlog/observed-issue-sync.js';
 import { agentRunsStateFile } from '../configuration.js';
@@ -18,6 +19,6 @@ export async function agentRunFlowOf(database: Database, issues: IssueSync = obs
   const stateFile = agentRunsStateFile();
   await mkdir(dirname(stateFile), { recursive: true });
   const checkpointer = SqliteSaver.fromConnString(stateFile);
-  const keeper = new BacklogKeeper(new PostgresBacklogArchive(database));
+  const keeper = new BacklogKeeper(new PostgresBacklogArchive(database), new PostgresBacklogProgress(database));
   return new AgentRunFlow(await agentFlowsIn(SKILLS_DIRECTORY), checkpointer, new PostgresRunJournal(database), keeper, issues);
 }

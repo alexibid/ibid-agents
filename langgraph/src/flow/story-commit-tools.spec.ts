@@ -124,7 +124,7 @@ describe('confirmStoryOrEpic and post-commit ordering guard', () => {
     expect((await env.flow.report(s2)).commitConfirmed).toBe(true);
   });
 
-  it('should block /project-manager follow-ups and /issue-review until the user commits and confirm_commit / confirm_epic_commit runs', async () => {
+  it('should allow /issue-review and /project-manager when a single story finishes without confirm_commit, while keeping confirm_commit working if called', async () => {
     const env = setupEnv();
     const storyId = await env.finishStory('Fix form', FILE_1);
     const workspace: StoryWorkspace = { storyIds: () => [storyId], uncommittedAmong: env.uncommittedAmong };
@@ -132,30 +132,54 @@ describe('confirmStoryOrEpic and post-commit ordering guard', () => {
     const guard = (attempt: Parameters<typeof ensureCommitConfirmedBeforeIssueWork>[2]) =>
       ensureCommitConfirmedBeforeIssueWork(env.flow, workspace, attempt);
 
+    expect(await startAgentRun(runs, { agent: 'issue-review', request: 'demo/site', issue: '', epic: '' }, guard)).not.toHaveProperty('isError');
+    expect(
+      await startAgentRun(runs, { agent: 'project-manager', request: `Follow-ups of finished story ${storyId}: Fix form`, issue: '', epic: '' }, guard),
+    ).not.toHaveProperty('isError');
+
+    env.commit(FILE_1);
+    const confirmed = await confirmStoryOrEpic(env.flow, workspace, storyId);
+    expect(confirmed.single?.commitConfirmed).toBe(true);
+  });
+
+  it('should allow /issue-review even while an epic commit run awaits confirm_epic_commit, and only guard /project-manager follow-ups for that epic', async () => {
+    const env = setupEnv();
+    const s1 = await env.buildStory('One', FILE_1, { issue: ISSUE_41, epic: EPIC_40 });
+    const s2 = await env.buildStory('Two', FILE_2, { issue: ISSUE_42, epic: EPIC_40 });
+    const epicRun = await env.flow.advanceEpicToCommit(EPIC_40, [s1, s2]);
+    await env.flow.submit(epicRun.storyId, { findings: [] });
+
+    const workspace: StoryWorkspace = { storyIds: () => [s1, s2, epicRun.storyId], uncommittedAmong: env.uncommittedAmong };
+    const runs = agentFlow();
+    const guard = (attempt: Parameters<typeof ensureCommitConfirmedBeforeIssueWork>[2]) =>
+      ensureCommitConfirmedBeforeIssueWork(env.flow, workspace, attempt);
+
+    expect(await startAgentRun(runs, { agent: 'issue-review', request: 'demo/site', issue: '', epic: '' }, guard)).not.toHaveProperty('isError');
+
     const blockedPm = await startAgentRun(
       runs,
-      { agent: 'project-manager', request: 'Close decision issue #79 (D1 for Epic #40) and evaluate/file follow-up issues in demo/site', issue: '', epic: '' },
+      { agent: 'project-manager', request: `Follow-ups of finished story ${epicRun.storyId} for ${EPIC_40}`, issue: '', epic: '' },
       guard,
     );
     expect(blockedPm).toMatchObject({ isError: true });
     expect(blockedPm.content[0]?.text).toContain('confirm_epic_commit');
 
-    expect(await startAgentRun(runs, { agent: 'issue-review', request: 'demo/site', issue: '', epic: '' }, guard)).toMatchObject({ isError: true });
-    expect(await startAgentRun(runs, { agent: 'devops', request: 'Validate Dependabot and CI for demo/site', issue: '', epic: '' }, guard)).not.toHaveProperty('isError');
-
-    env.commit(FILE_1);
-    await expect(guard({ agent: 'project-manager', request: `Follow-ups of finished story ${storyId}: Fix form`, issue: '', epic: '' })).rejects.toThrow(
+    env.commit(FILE_1, FILE_2);
+    await expect(guard({ agent: 'project-manager', request: `Follow-ups of finished story ${epicRun.storyId}`, issue: '', epic: '' })).rejects.toThrow(
       PendingCommitConfirmationError,
     );
 
-    await confirmStoryOrEpic(env.flow, workspace, storyId);
-    expect(await startAgentRun(runs, { agent: 'project-manager', request: `Follow-ups of finished story ${storyId}: Fix form`, issue: '', epic: '' }, guard)).not.toHaveProperty('isError');
-    expect(await startAgentRun(runs, { agent: 'issue-review', request: 'demo/site', issue: '', epic: '' }, guard)).not.toHaveProperty('isError');
+    await confirmStoryOrEpic(env.flow, workspace, epicRun.storyId);
+    expect(
+      await startAgentRun(runs, { agent: 'project-manager', request: `Follow-ups of finished story ${epicRun.storyId}`, issue: '', epic: '' }, guard),
+    ).not.toHaveProperty('isError');
   });
 
   it('should still allow unrelated projects, new unrelated epics, and independent pure non-code decision runs', async () => {
     const env = setupEnv();
-    const storyId = await env.finishStory('Fix form', FILE_1);
+    const s1 = await env.buildStory('One', FILE_1, { issue: ISSUE_41, epic: EPIC_40 });
+    const epicRun = await env.flow.advanceEpicToCommit(EPIC_40, [s1]);
+    await env.flow.submit(epicRun.storyId, { findings: [] });
     const pendingDecision: DecisionRunRecord = {
       runId: 'solution-architect~new',
       agent: 'solution-architect',
@@ -165,7 +189,7 @@ describe('confirmStoryOrEpic and post-commit ordering guard', () => {
       requiredFollowUp: { agent: 'project-manager', noApprovalAgent: 'issue-review', issues: [ISSUE_99, EPIC_98], repositories: ['demo/site'], reason: 'Done.', instruction: 'Close #99.' },
       followUpStatus: 'pending',
     };
-    const workspace: StoryWorkspace = { storyIds: () => [storyId], uncommittedAmong: env.uncommittedAmong, decisionRuns: () => [pendingDecision] };
+    const workspace: StoryWorkspace = { storyIds: () => [s1, epicRun.storyId], uncommittedAmong: env.uncommittedAmong, decisionRuns: () => [pendingDecision] };
 
     await expect(ensureCommitConfirmedBeforeIssueWork(env.flow, workspace, { agent: 'issue-review', request: 'other/repo', issue: '', epic: '' })).resolves.toBeUndefined();
     await expect(ensureCommitConfirmedBeforeIssueWork(env.flow, workspace, { agent: 'project-manager', request: 'Create an SEO epic for demo/site', issue: '', epic: '' })).resolves.toBeUndefined();
@@ -174,7 +198,7 @@ describe('confirmStoryOrEpic and post-commit ordering guard', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('should catch legacy uncommitted finished stories with an origin while ignoring legacy origin-less stories', async () => {
+  it('should not block /issue-review or /project-manager for legacy finished stories without epicMembers', async () => {
     const env = setupEnv();
     const legacyWithOrigin = await env.finishStory('Legacy epic story', FILE_1);
     await env.graph.updateState({ configurable: { thread_id: legacyWithOrigin } }, { commitConfirmed: undefined }, 'review');
@@ -182,11 +206,9 @@ describe('confirmStoryOrEpic and post-commit ordering guard', () => {
     await env.graph.updateState({ configurable: { thread_id: originLess } }, { commitConfirmed: undefined }, 'review');
 
     const workspace: StoryWorkspace = { storyIds: () => [legacyWithOrigin, originLess], uncommittedAmong: env.uncommittedAmong };
-    await expect(ensureCommitConfirmedBeforeIssueWork(env.flow, workspace, { agent: 'issue-review', request: 'demo/site', issue: '', epic: '' })).rejects.toThrow(
-      PendingCommitConfirmationError,
-    );
-
-    env.commit(FILE_1);
     await expect(ensureCommitConfirmedBeforeIssueWork(env.flow, workspace, { agent: 'issue-review', request: 'demo/site', issue: '', epic: '' })).resolves.toBeUndefined();
+    await expect(
+      ensureCommitConfirmedBeforeIssueWork(env.flow, workspace, { agent: 'project-manager', request: `Follow-ups of finished story ${legacyWithOrigin}`, issue: '', epic: '' }),
+    ).resolves.toBeUndefined();
   });
 });

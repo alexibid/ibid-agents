@@ -1,7 +1,7 @@
 import { conversationLineOf, type Conversation } from './conversation.js';
 import type { StoryStatus } from '../flow/state.js';
 
-export type IssueStage = 'building' | 'ready-for-commit' | 'verifying' | 'blocked' | 'awaiting-commit' | 'stopped' | 'done';
+export type IssueStage = 'building' | 'implemented' | 'verifying' | 'blocked' | 'ready-for-commit' | 'stopped' | 'done';
 
 export type StoryPhase = 'building' | 'commit';
 
@@ -21,25 +21,25 @@ export const WORKING_LABEL: StageLabel = {
 
 const STAGE_LABELS: Readonly<Record<IssueStage, StageLabel | 'none'>> = {
   building: WORKING_LABEL,
-  'ready-for-commit': { name: 'status: ready for commit', color: '0e8a16', description: 'Written and built; waiting to be committed' },
+  implemented: { name: 'status: implemented', color: '0e8a16', description: 'Implemented and built; waiting for tests and commit verification' },
   verifying: { name: 'status: verifying', color: 'fbca04', description: 'Tests, review and final checks are running' },
   blocked: { name: 'status: blocked', color: 'b60205', description: 'Waiting for a decision' },
-  'awaiting-commit': { name: 'status: awaiting commit', color: '0e8a16', description: 'Verified; waiting for the commit' },
+  'ready-for-commit': { name: 'status: ready for commit', color: '0e8a16', description: 'Verified; ready for commit and push' },
   stopped: 'none',
   done: 'none',
 };
 
 const STAGE_TEXT: Readonly<Record<IssueStage, string>> = {
-  building: 'Working: the change and its tests are being written.',
-  'ready-for-commit': 'Ready for commit: the change and its tests are written. Nothing has been run or judged yet; that happens once the commit is requested.',
+  building: 'Working: the change is being implemented.',
+  implemented: 'Implemented: the change is implemented and built. Tests and verification run when commit is requested.',
   verifying: 'Verifying: tests, review and the final checks are running.',
   blocked: 'Blocked: a step failed three times and is waiting for a decision.',
-  'awaiting-commit': 'Verified: every check passed. Waiting for the commit.',
+  'ready-for-commit': 'Ready for commit: every check and test passed. Ready for commit and push.',
   stopped: 'Stopped: work on this story was stopped. Its changes stay in the working tree.',
   done: 'Done: the change is committed.',
 };
 
-export const LEGACY_STATUS_LABEL_NAMES: readonly string[] = ['status: building', 'status: in progress'];
+export const LEGACY_STATUS_LABEL_NAMES: readonly string[] = ['status: building', 'status: in progress', 'status: awaiting commit'];
 
 export const ALL_STATUS_LABELS: readonly StageLabel[] = Object.values(STAGE_LABELS).flatMap((label) => (label === 'none' ? [] : [label]));
 
@@ -49,14 +49,16 @@ export function stageOf(status: StoryStatus, phase: StoryPhase): IssueStage {
       return 'building';
     case 'working':
       return phase === 'commit' ? 'verifying' : 'building';
-    case 'ready-for-commit':
-      return 'ready-for-commit';
+    case 'implemented':
+      return 'implemented';
     case 'needs-user':
       return 'blocked';
     case 'finished':
-      return 'awaiting-commit';
+      return 'ready-for-commit';
     case 'abandoned':
       return 'stopped';
+    default:
+      return 'implemented';
   }
 }
 

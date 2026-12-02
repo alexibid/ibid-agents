@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -23,8 +23,16 @@ import { registerStoryTools, type StoryWorkspace } from './flow/story-tools.js';
 import { latestStoryThreads } from './store/story-threads.js';
 import { flowCostSince } from './journal/flow-cost.js';
 import { PostgresFlowJournal } from './journal/flow-journal.js';
+
+try {
+  process.loadEnvFile(join(import.meta.dirname, '..', '.env'));
+} catch {
+}
 import { PostgresHandoffArchive } from './handoff/handoff-archive.js';
 import { registerHandoffTools } from './handoff/handoff-tools.js';
+import { BackgroundTestRunner } from './local/background-test-runner.js';
+import { registerBackgroundTestTools } from './local/background-test-tools.js';
+import { createLocalLlmClient } from './local/local-llm.js';
 import { registerMemoryTools } from './memory/memory-tools.js';
 import { PostgresNoteArchive } from './memory/note-archive.js';
 import { Database } from './store/database.js';
@@ -41,7 +49,7 @@ interface Flows {
   readonly workspace: StoryWorkspace;
 }
 
-async function createFlows(agentRuns: AgentRunFlow): Promise<Flows> {
+async function createFlows(agentRuns: AgentRunFlow, backgroundTests: BackgroundTestRunner): Promise<Flows> {
   const { workspaceRoot, projectsDirectory, contractsDirectory, stateFile, coachStateFile } = readConfiguration();
   await mkdir(dirname(stateFile), { recursive: true });
   await mkdir(dirname(coachStateFile), { recursive: true });
@@ -49,7 +57,7 @@ async function createFlows(agentRuns: AgentRunFlow): Promise<Flows> {
   const changesOf = changeTrackerOf(workspaceRoot);
   const activeStories = new CheckpointActiveStories(stateFile, { agentRunsFile: agentRunsStateFile(), workspaceRoot });
   const storyGraph = buildFlowGraph(
-    { workspaceRoot, sheets, contractsDirectory, changesOf, activeStories },
+    { workspaceRoot, sheets, contractsDirectory, changesOf, activeStories, backgroundTests },
     SqliteSaver.fromConnString(stateFile),
   );
   const storyFlow = new StoryFlow(storyGraph, new PostgresFlowJournal(database), observedGithubSync(database)).withChanges({
@@ -119,8 +127,13 @@ function registerCoachTools(server: McpServer, coachFlow: CoachFlow): void {
 
 const server = new McpServer({ name: 'ibid-langgraph', version: '0.1.0' });
 const agentRuns = await agentRunFlowOf(database);
-const { storyFlow, coachFlow, workspace } = await createFlows(agentRuns);
-registerStoryTools(server, storyFlow, workspace);
+const backgroundTests = new BackgroundTestRunner({
+  workspaceRoot: readConfiguration().workspaceRoot,
+  localLlm: createLocalLlmClient(),
+});
+const { storyFlow, coachFlow, workspace } = await createFlows(agentRuns, backgroundTests);
+registerStoryTools(server, storyFlow, workspace, undefined, backgroundTests);
+registerBackgroundTestTools(server, backgroundTests);
 registerCoachTools(server, coachFlow);
 server.registerTool(
   'flow_cost',
@@ -137,7 +150,7 @@ server.registerTool(
 );
 registerMemoryTools(server, new PostgresNoteArchive(database));
 registerHandoffTools(server, new PostgresHandoffArchive(database));
-registerAgentRunTools(server, agentRuns, (attempt) => ensureCommitConfirmedBeforeIssueWork(storyFlow, workspace, attempt));
+registerAgentRunTools(server, agentRuns, (attempt) => ensureCommitConfirmedBeforeIssueWork(storyFlow, workspace, attempt), backgroundTests);
 registerBacklogTools(server, new PostgresBacklogArchive(database));
 await server.connect(new StdioServerTransport());
 

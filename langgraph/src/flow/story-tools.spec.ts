@@ -32,7 +32,7 @@ const report = (storyId: string, status: StoryReport['status'], issue = ISSUE): 
 
 describe('storiesToSync', () => {
   it('should let the live story speak for an issue that abandoned stories also point to', () => {
-    const chosen = storiesToSync([report('old-1', 'abandoned'), report('live', 'ready-for-commit'), report('old-2', 'abandoned')]);
+    const chosen = storiesToSync([report('old-1', 'abandoned'), report('live', 'implemented'), report('old-2', 'abandoned')]);
 
     expect(chosen.map(({ storyId }) => storyId)).toEqual(['live']);
   });

@@ -115,12 +115,12 @@ describe('StoryFlow with sequential stories in the same epic', () => {
     await rm(folder, { recursive: true, force: true });
   });
 
-  it('should let a second story in the same epic share files and specs after ready-for-commit, then advance and confirm both', async () => {
+  it('should let a second story in the same epic share files and specs after implemented, then advance and confirm both', async () => {
     const { storyId: s1 } = await flow.startStory(story('First exit story'), { issue: ISSUE_1, epic: EPIC_A });
     await flow.submit(s1, { files: [SHARED_SCSS, SHARED_TS, S1_ONLY], conditions: [] });
     tree.edit(SHARED_SCSS, SHARED_TS, S1_ONLY);
     const s1Ready = await flow.submit(s1, { summary: 'first implementation' });
-    expect(s1Ready.status).toBe('ready-for-commit');
+    expect(s1Ready.status).toBe('implemented');
 
     const { storyId: s2 } = await flow.startStory(story('Second exit story'), { issue: ISSUE_2, epic: EPIC_A });
     const s2Planned = await flow.submit(s2, { files: [SHARED_SCSS, SHARED_TS, S2_ONLY], conditions: [] });
@@ -128,7 +128,7 @@ describe('StoryFlow with sequential stories in the same epic', () => {
 
     tree.edit(SHARED_SCSS, SHARED_TS, S2_ONLY);
     const s2Ready = await flow.submit(s2, { summary: 'second implementation' });
-    expect(s2Ready.status).toBe('ready-for-commit');
+    expect(s2Ready.status).toBe('implemented');
 
     await flow.advanceToCommit(s1);
     tree.edit(SHARED_SPEC);
@@ -148,14 +148,14 @@ describe('StoryFlow with sequential stories in the same epic', () => {
     expect(sync.closed).toEqual([ISSUE_1, ISSUE_2]);
   });
 
-  it('should let a second story started early share files and extend the shared spec after the first reaches ready-for-commit', async () => {
+  it('should let a second story started early share files and extend the shared spec after the first reaches implemented', async () => {
     const { storyId: s1 } = await flow.startStory(story('First exit story'), { issue: ISSUE_1, epic: EPIC_A });
     const { storyId: s2 } = await flow.startStory(story('Second exit story'), { issue: ISSUE_2, epic: EPIC_A });
 
     await flow.submit(s1, { files: [SHARED_SCSS, S1_ONLY], conditions: [] });
     tree.edit(SHARED_SCSS, S1_ONLY);
     const s1Ready = await flow.submit(s1, { summary: 'first implementation' });
-    expect(s1Ready.status).toBe('ready-for-commit');
+    expect(s1Ready.status).toBe('implemented');
 
     const s2Planned = await flow.submit(s2, { files: [SHARED_SCSS, S2_ONLY], conditions: [] });
     expect(s2Planned.status).toBe('working');
@@ -163,10 +163,10 @@ describe('StoryFlow with sequential stories in the same epic', () => {
     tree.edit(SHARED_SCSS, S2_ONLY);
     const s2Ready = await flow.submit(s2, { summary: 'second implementation' });
 
-    expect(s2Ready.status).toBe('ready-for-commit');
+    expect(s2Ready.status).toBe('implemented');
   });
 
-  it('should accept overlapping files even when another story is ready-for-commit in another epic or without an epic', async () => {
+  it('should accept overlapping files even when another story is implemented in another epic or without an epic', async () => {
     const { storyId: s1 } = await flow.startStory(story('First exit story'), { issue: ISSUE_1, epic: EPIC_A });
     await flow.submit(s1, { files: [SHARED_SCSS], conditions: [] });
     tree.edit(SHARED_SCSS);
@@ -198,8 +198,8 @@ describe('StoryFlow with sequential stories in the same epic', () => {
     const s1Ready = await flow.submit(s1, { specFiles: [SHARED_SPEC] });
     const s2Ready = await flow.submit(s2, { specFiles: [SHARED_SPEC] });
 
-    expect(s1Ready.status).toBe('ready-for-commit');
-    expect(s2Ready.status).toBe('ready-for-commit');
+    expect(s1Ready.status).toBe('implemented');
+    expect(s2Ready.status).toBe('implemented');
 
     const { storyId: s3 } = await flow.startStory(story('Paused story'), { issue: ISSUE_3, epic: EPIC_A });
     await flow.submit(s3, { files: [SHARED_SCSS], conditions: [] });

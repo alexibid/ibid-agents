@@ -15,18 +15,24 @@ describe('createLocalLlmClient', () => {
     expect(result).toEqual({ ok: false, error: 'Local LLM is disabled.' });
   });
 
-  it('should serialize concurrent calls and validate output against Zod schema', async () => {
+  it('should serialize concurrent MLX calls and strip think/code fences', async () => {
     let active = 0;
     let maxActive = 0;
-    const fakeFetch: typeof fetch = async () => {
+    const fakeFetch: typeof fetch = async (url) => {
+      expect(String(url)).toContain('/v1/chat/completions');
       active += 1;
       maxActive = Math.max(maxActive, active);
       await new Promise((resolve) => setTimeout(resolve, 10));
       active -= 1;
-      return new Response(JSON.stringify({ message: { content: JSON.stringify({ summary: 'ok', count: 2 }) } }), { status: 200 });
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '<think>reasoning</think>\n```json\n{"summary":"ok","count":2}\n```' } }],
+        }),
+        { status: 200 },
+      );
     };
 
-    const client = createLocalLlmClient({ enabled: true, fetchImpl: fakeFetch });
+    const client = createLocalLlmClient({ backend: 'mlx', enabled: true, fetchImpl: fakeFetch });
     const [first, second] = await Promise.all([
       client.invokeStructured(OutputSchema, 'sys', 'one'),
       client.invokeStructured(OutputSchema, 'sys', 'two'),
@@ -44,7 +50,7 @@ describe('createLocalLlmClient', () => {
       return new Response(JSON.stringify({ message: { content: JSON.stringify({ summary: '' }) } }), { status: 200 });
     };
 
-    const client = createLocalLlmClient({ enabled: true, fetchImpl: fakeFetch });
+    const client = createLocalLlmClient({ backend: 'ollama', enabled: true, fetchImpl: fakeFetch });
     const result = await client.invokeStructured(OutputSchema, 'sys', 'usr');
 
     expect(calls).toBe(1);

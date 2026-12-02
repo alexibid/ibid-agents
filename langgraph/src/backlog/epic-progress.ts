@@ -23,7 +23,7 @@ const run = promisify(execFile);
 const GH_TIMEOUT_MS = 10000;
 const KEEP_FOR_MS = 60_000;
 
-const DONE_STAGE_LABELS = new Set(['status: ready for commit', 'status: verifying', 'status: awaiting commit']);
+const DONE_STAGE_LABELS = new Set(['status: implemented', 'status: verifying', 'status: ready for commit']);
 
 function isDoneSubIssue(issue: unknown): boolean {
   if (!isObject(issue)) {

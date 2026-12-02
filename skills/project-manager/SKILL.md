@@ -1,6 +1,6 @@
 ---
 name: project-manager
-description: Sizes a request critically and splits it into an epic, user stories and tasks, each with acceptance criteria and a complexity, then writes them as GitHub issues once the user approves the text. The assistant calls it whenever a request is bigger than one story, and after a finished story or epic has been committed and confirmed (`confirm_commit` / `confirm_epic_commit`) to file its follow-ups.
+description: Sizes a request critically and splits it into an epic, user stories and tasks, each with acceptance criteria and a complexity, then writes them as GitHub issues once the user approves the text. The assistant calls it whenever a request is bigger than one story, and after a finished story (or a committed epic confirmed with `confirm_epic_commit`) to file its follow-ups.
 ---
 
 # Project manager
@@ -82,14 +82,14 @@ Every request is validated for how its product is found before the epic is draft
   done, and their status labels and comments, needs no approval: the project manager is authorised to do it
   and does it as soon as the work is done, in the database first and then on GitHub.
 - Every story that will run in the flow engine has its own issue, a sub-issue of its epic, before it starts. Work with no epic goes under the standing `Maintenance of <project>` epic.
-- A story's issue and its tasks are closed automatically as soon as the story reaches `ready-for-commit` or `awaiting-commit`. A pure non-code design or decision task completed by `/solution-architect` has no commit, so it must be closed immediately once settled (via `/issue-review` when only closing the decision issue or duplicates, or via `/project-manager` in `closedIssues` when criteria or backlog items also change), never left open until the end of the epic. The epic stays open (`status: in progress`) until the user has made the commit of the epic; `confirm_epic_commit` (and the monitor) closes the epic once its last sub-issue is closed and no file of its stories is left uncommitted. For finished code stories and epics, follow-ups and post-commit issue closure run only after the user commits and `confirm_commit` / `confirm_epic_commit` confirms it.
+- A story's issue and its tasks are closed automatically as soon as the story reaches `implemented` (and updated to `ready-for-commit` after tests/verification pass in the commit phase; no per-story `confirm_commit` is required). A pure non-code design or decision task completed by `/solution-architect` has no commit, so it must be closed immediately once settled (via `/issue-review` when only closing the decision issue or duplicates, or via `/project-manager` in `closedIssues` when criteria or backlog items also change), never left open until the end of the epic. The epic stays open (`status: in progress`) until the user commits the epic; `confirm_epic_commit` (and the monitor) closes the epic once its last sub-issue is closed and no file of its stories is left uncommitted. For a finished epic commit run, follow-ups run after `confirm_epic_commit`.
 - Agent runs (`start_agent_run` / `submit_agent_step`, such as `/quick-change`) keep GitHub true too: the engine labels the run's issue and the issues named in its request when the run starts, blocks, stops or finishes, and closes the run's own issue (and its sub-issues) when it finishes. Pass `issue` and `epic` when starting a run so the card and the epic follow it.
 - Keeping GitHub true is automatic and runs through `issue-review`: status labels and comments come from the flow engine, and the review closes what is done, duplicated or obsolete. When a story's approved criteria change, update its issue body to the approved text without asking again; any new issue or new text still needs the user's approval.
 - Never put a credential, a key or personal data of anyone but the user in an issue.
 
 ## Follow-ups of a finished story
 
-The assistant calls the project manager only after a finished story or epic is committed and confirmed (`confirm_commit` / `confirm_epic_commit`), with a request that starts
+For an epic commit run, the assistant calls the project manager for follow-ups after `confirm_epic_commit` (standalone finished stories do not require `confirm_commit`), with a request that starts
 `Follow-ups of finished story`: the story, its issue when there is one, and its follow-ups. The
 follow-ups are the work the story found and did not do: a document gone stale, a non-blocking
 review finding, a medium or low UX problem, something an agent saw outside the story.

@@ -150,7 +150,7 @@ describe('StoryFlow replanning from the change after implement', () => {
 
     const replanned = await flow.submit(storyId, { summary: 'opened the cover' });
 
-    expect(replanned.status).toBe('ready-for-commit');
+    expect(replanned.status).toBe('implemented');
     expect(replanned.remainingSteps).toEqual(['review']);
   });
 });

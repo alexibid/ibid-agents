@@ -6,6 +6,7 @@ import { UnknownNoteError, type NoteArchive } from '../memory/note-archive.js';
 import { DatabaseNotInstalledError, DatabaseUnavailableError } from '../store/database-settings.js';
 import type { ChangeFeed } from './change-feed.js';
 import type { EngineServers } from './engine-servers.js';
+import type { HealthWatchdog } from '../local/health-watchdog.js';
 import { evalsReportOf } from './evals-report.js';
 import { flowMapOf } from './flow-map.js';
 import { moveSkillToTrash, SkillNotRemovableError } from './skill-removal.js';
@@ -20,6 +21,7 @@ export interface MonitorParts {
   readonly feed: ChangeFeed;
   readonly refreshLimits: () => Promise<void>;
   readonly engine: EngineServers;
+  readonly watchdog?: HealthWatchdog | undefined;
 }
 
 type Answer = (url: URL) => Promise<unknown>;
@@ -49,7 +51,7 @@ async function boardFrom(backlog: BacklogArchive, conversations: ConversationLed
   return boardOf(await backlog.epics(''), known);
 }
 
-export function createMonitorApi({ database, queries, archive, backlog, feed, refreshLimits, engine }: MonitorParts): Server {
+export function createMonitorApi({ database, queries, archive, backlog, feed, refreshLimits, engine, watchdog }: MonitorParts): Server {
   const answers: Readonly<Record<string, Answer>> = {
     '/api/prompts': (url) => queries.prompts(pageOf(url)),
     '/api/prompt': (url) => queries.prompt(url.searchParams.get('id') ?? ''),
@@ -65,6 +67,7 @@ export function createMonitorApi({ database, queries, archive, backlog, feed, re
     '/api/evals': (url) => evalsReportOf(database, url.searchParams.get('agent') ?? ''),
     '/api/agents': () => queries.agentRoster(),
     '/api/engine': () => engine.status(),
+    '/api/health': async () => (watchdog ? (watchdog.latest() ?? (await watchdog.runOnce())) : { healthy: true, services: [] }),
     '/api/agent-activity': (url) => queries.agentActivity(url.searchParams.get('agent') ?? '', pageOf(url)),
   };
 

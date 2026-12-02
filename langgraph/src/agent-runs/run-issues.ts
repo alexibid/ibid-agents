@@ -11,7 +11,7 @@ export interface RunIssueTarget {
 const STAGE_OF_STATUS: Readonly<Record<RunStatus, IssueStage>> = {
   working: 'building',
   'needs-user': 'blocked',
-  finished: 'ready-for-commit',
+  finished: 'implemented',
   abandoned: 'stopped',
 };
 
@@ -29,7 +29,7 @@ export class RunIssues {
 
   #showOwn(origin: RunOrigin, status: RunStatus, stage: IssueStage): Promise<GithubSync> {
     return status === 'finished'
-      ? this.issues.closeBuilt(origin, 'ready-for-commit')
+      ? this.issues.closeBuilt(origin, 'implemented')
       : this.issues.show(origin, stage);
   }
 }

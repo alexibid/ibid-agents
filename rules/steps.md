@@ -4,7 +4,7 @@ The vocabulary every project sheet uses. The flow engine owns the order; a sheet
 steps are mandatory for that project and when.
 
 A story runs in two phases. **Building** runs `plan`, `implement` (developer and UI), `build` and
-`lint`, then stops as `ready-for-commit`. **Commit** starts only when the user asks to commit
+`lint`, then stops as `implemented`. **Commit** starts only when the user asks to commit
 (`advance_to_commit`, or `advance_epic_to_commit` for an epic) and runs everything else: test
 authoring, rule checks, unit tests, test validation, journeys, browser QA, accessibility,
 performance, UX, visual gate, review and final verification. Tests are written once, at the commit
@@ -71,5 +71,5 @@ trigger a condition.
 
 Any hand-back, the plan included, may add `followUps`: work outside the story worth doing later,
 such as a document gone stale. The flow engine also keeps the review findings that do not block
-and the medium and low UX findings. A finished story reports them all once; after delivering the commit commands and confirming the commit (`confirm_commit` / `confirm_epic_commit`), the assistant hands them to the project manager, who files them in the backlog.
+and the medium and low UX findings. A finished story or epic reports them all once; for an epic, after delivering the commit commands and confirming the epic commit (`confirm_epic_commit`), the assistant hands them to the project manager, who files them in the backlog.
 

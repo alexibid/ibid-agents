@@ -7,6 +7,7 @@ import type { ProjectSheet } from '../domain/sheet.js';
 import { CONDITIONS, STEP_ORDER, isCommitGateStep, kindOf, possibleRepairStepsFor, type StepName } from '../domain/steps.js';
 import { followUpsIn } from '../domain/follow-ups.js';
 import { createLocalLlmClient, type LocalLlmClient } from '../local/local-llm.js';
+import type { BackgroundTestRunner } from '../local/background-test-runner.js';
 import type { SheetSource } from '../sheets/sheet-reader.js';
 import { commandStep } from './command-step.js';
 import {
@@ -51,6 +52,7 @@ export interface FlowDependencies {
   readonly changesOf: (sheet: ProjectSheet) => ChangeTracker;
   readonly activeStories: ActiveStories;
   readonly localLlm?: LocalLlmClient;
+  readonly backgroundTests?: BackgroundTestRunner | undefined;
 }
 
 const LocalCommitLinesSchema = z.object({
@@ -122,7 +124,7 @@ export function buildFlowGraph(dependencies: FlowDependencies, checkpointer?: Ba
       return { status: 'finished' };
     }
     if (isCommitGateStep(step) && !state.commitRequested) {
-      return { status: 'ready-for-commit' };
+      return { status: 'implemented' };
     }
     const outcome = await performStep(step, state, config);
     if (outcome.result.passed) {
@@ -166,6 +168,20 @@ export function buildFlowGraph(dependencies: FlowDependencies, checkpointer?: Ba
     const specFiles = step === 'author-tests' ? specFilesIn(evidence) : [];
     const ownChanged = specFiles.length > 0 ? await storyChanges(state, config, { extraOwn: specFiles }) : changedFiles;
     const result = await judgedHandBack(step, evidence, state, ownChanged);
+    if (result.passed && (step === 'implement' || step === 'author-tests')) {
+      const unitTestCommand = state.sheet.commands['unit-tests'];
+      if (unitTestCommand !== undefined) {
+        void dependencies.backgroundTests
+          ?.enqueue({
+            project: state.story.project,
+            command: unitTestCommand,
+            files: ownChanged.map(({ file }) => file),
+            storyId: storyIdOf(config),
+            useWorktree: true,
+          })
+          .catch(() => undefined);
+      }
+    }
     return { result, followUps: result.passed ? followUpsIn(step, evidence) : [], specFiles, skipped: false };
   }
 
@@ -318,7 +334,7 @@ function sentStraightHere(step: StepName, state: FlowStateValue): boolean {
 }
 
 function statusBefore(next: StepName | undefined, state: FlowStateValue): StoryStatus {
-  return next !== undefined && isCommitGateStep(next) && !state.commitRequested ? 'ready-for-commit' : 'working';
+  return next !== undefined && isCommitGateStep(next) && !state.commitRequested ? 'implemented' : 'working';
 }
 
 function rejectedPlan(problems: readonly string[]): FlowStateUpdate {

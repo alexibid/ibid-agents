@@ -32,7 +32,7 @@ const epicWith = (id: string, updatedOn: string, items: readonly StoredItem[]): 
 const bookMotion = epicWith('book-motion', '2026-11-23T10:00:00Z', [
   item({ key: 'Epic', kind: 'epic', title: 'Book reading experience', parent: '', issueUrl: url(50), stage: 'in progress' }),
   item({ key: 'S1', kind: 'story', title: 'Open the book smoothly', parent: 'Epic', issueUrl: url(51), workState: 'closed' }),
-  item({ key: 'S2', kind: 'story', title: 'Close the book smoothly', parent: 'Epic', issueUrl: url(52), stage: 'ready for commit' }),
+  item({ key: 'S2', kind: 'story', title: 'Close the book smoothly', parent: 'Epic', issueUrl: url(52), stage: 'implemented' }),
   item({ key: 'T1', kind: 'task', title: 'Cover overlay', parent: 'S1', issueUrl: url(53), workState: 'closed' }),
   item({ key: 'S3', kind: 'story', title: 'Draft idea', parent: 'Epic', issueUrl: '' }),
 ]);
@@ -43,13 +43,13 @@ describe('boardOf', () => {
 
     expect(board?.stories.map(({ key, state, stage }) => ({ key, state, stage }))).toEqual([
       { key: 'S1', state: 'closed', stage: '' },
-      { key: 'S2', state: 'open', stage: 'pronta para commit' },
+      { key: 'S2', state: 'open', stage: 'implementada' },
       { key: 'S3', state: 'draft', stage: '' },
     ]);
     expect(board?.stories[0]?.tasks.map(({ key, state }) => ({ key, state }))).toEqual([{ key: 'T1', state: 'closed' }]);
   });
 
-  it('should count how many stories of the epic are done (closed or ready for commit)', () => {
+  it('should count how many stories of the epic are done (closed or implemented)', () => {
     const [board] = boardOf([bookMotion]);
 
     expect({ done: board?.done, total: board?.total, stage: board?.epic.stage }).toEqual({ done: 2, total: 3, stage: 'em curso' });

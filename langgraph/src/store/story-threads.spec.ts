@@ -65,9 +65,9 @@ describe('holdsItsFiles', () => {
     expect(holdsItsFiles(thread('needs-user', epic))).toBe(true);
   });
 
-  it('should not hold files for ready-for-commit, planning, finished, or abandoned stories', () => {
-    expect(holdsItsFiles(thread('ready-for-commit', epic))).toBe(false);
-    expect(holdsItsFiles(thread('ready-for-commit', ''))).toBe(false);
+  it('should not hold files for implemented, planning, finished, or abandoned stories', () => {
+    expect(holdsItsFiles(thread('implemented', epic))).toBe(false);
+    expect(holdsItsFiles(thread('implemented', ''))).toBe(false);
     expect(holdsItsFiles(thread('planning', epic))).toBe(false);
     expect(holdsItsFiles(thread('finished', epic))).toBe(false);
     expect(holdsItsFiles(thread('abandoned', epic))).toBe(false);

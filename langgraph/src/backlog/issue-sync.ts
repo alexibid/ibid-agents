@@ -24,7 +24,7 @@ export interface GithubSync {
 
 export interface IssueSync {
   show(origin: StoryOrigin, stage: IssueStage): Promise<GithubSync>;
-  closeBuilt(origin: StoryOrigin, stage: 'ready-for-commit' | 'awaiting-commit'): Promise<GithubSync>;
+  closeBuilt(origin: StoryOrigin, stage: 'implemented' | 'ready-for-commit'): Promise<GithubSync>;
   closeDone(origin: StoryOrigin): Promise<GithubSync>;
 }
 
@@ -66,7 +66,7 @@ export class GithubIssueSync implements IssueSync {
     });
   }
 
-  async closeBuilt(origin: StoryOrigin, stage: 'ready-for-commit' | 'awaiting-commit'): Promise<GithubSync> {
+  async closeBuilt(origin: StoryOrigin, stage: 'implemented' | 'ready-for-commit'): Promise<GithubSync> {
     return this.synced(origin, async (story) => {
       await this.labelStage(story, stage);
       await this.writeStatusComment(story, stage, origin.conversation);

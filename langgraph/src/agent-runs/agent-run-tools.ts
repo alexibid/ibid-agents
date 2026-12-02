@@ -2,6 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AgentRunFlow } from './agent-run-flow.js';
 import { conversationFields, conversationOf, type ConversationClient } from '../backlog/conversation.js';
+import type { BackgroundTestRunner } from '../local/background-test-runner.js';
+import { withBackgroundTests } from '../local/background-test-tools.js';
 import { verifyGithubIssues } from './github-link.js';
 
 export interface AgentStartAttempt {
@@ -43,7 +45,14 @@ export async function startAgentRun(
     .then(answer, refusal);
 }
 
-export function registerAgentRunTools(server: McpServer, flow: AgentRunFlow, beforeStart?: BeforeAgentStart): void {
+export function registerAgentRunTools(
+  server: McpServer,
+  flow: AgentRunFlow,
+  beforeStart?: BeforeAgentStart,
+  backgroundTests?: BackgroundTestRunner,
+): void {
+  const answerWithTests = (found: unknown) =>
+    answer(typeof found === 'object' && found !== null ? withBackgroundTests(found as Record<string, unknown>, backgroundTests) : found);
   server.registerTool(
     'start_agent_run',
     {
@@ -70,7 +79,7 @@ export function registerAgentRunTools(server: McpServer, flow: AgentRunFlow, bef
         handBack: z.record(z.string(), z.unknown()).describe('The fields the current step asked for'),
       },
     },
-    async ({ runId, handBack }) => flow.submit(runId, handBack).then(answer, refusal),
+    async ({ runId, handBack }) => flow.submit(runId, handBack).then(answerWithTests, refusal),
   );
 
   server.registerTool(
@@ -79,7 +88,7 @@ export function registerAgentRunTools(server: McpServer, flow: AgentRunFlow, bef
       description: 'Read where an agent run stands: the step the flow engine waits for and the history.',
       inputSchema: { runId: z.string() },
     },
-    async ({ runId }) => flow.report(runId).then(answer, refusal),
+    async ({ runId }) => flow.report(runId).then(answerWithTests, refusal),
   );
 
   server.registerTool(

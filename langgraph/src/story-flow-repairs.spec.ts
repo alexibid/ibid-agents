@@ -181,7 +181,7 @@ describe('StoryFlow started before the commit phase existed', () => {
 
     const held = await flow.submit(storyId, { criteria: [{ criterion: 'The cover opens', test: 'opens', proven: true }] });
 
-    expect(held.status).toBe('ready-for-commit');
+    expect(held.status).toBe('implemented');
     expect(held.next).toBe('nothing');
     expect(held.history.some(({ step }) => step === 'validate-tests')).toBe(false);
   });
@@ -216,10 +216,10 @@ describe('StoryFlow attempts visibility and hold journal sync', () => {
     expect(failedOnce.attempts).toEqual({ 'validate-tests': 1 });
 
     const held = await flow.holdForCommit(storyId);
-    expect(held.status).toBe('ready-for-commit');
+    expect(held.status).toBe('implemented');
     expect(held.attempts).toEqual({ 'validate-tests': 1 });
     expect(held.recorded).toBe(true);
-    expect(statuses.at(-1)).toBe('ready-for-commit');
+    expect(statuses.at(-1)).toBe('implemented');
 
     const resumedCommit = await flow.advanceToCommit(storyId);
     expect(resumedCommit.attempts).toEqual({ 'validate-tests': 1 });

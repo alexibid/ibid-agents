@@ -123,7 +123,7 @@ describe('StoryFlow epic commit', () => {
     await flow.submit(storyId, { specFiles: [SPEC_1, SPEC_2] });
   }
 
-  it('should write and validate the tests and review once for all ready-for-commit stories while skipping unfinished building stories', async () => {
+  it('should write and validate the tests and review once for all implemented stories while skipping unfinished building stories', async () => {
     const s1 = await buildReadyStory(ISSUE_1, 'Form fields', 'Fields validate input', [TS_1, SPEC_1]);
     const s2 = await buildReadyStory(ISSUE_2, 'Feedback banner', 'Banner announces submission', [TS_2, SPEC_2]);
     const { storyId: s3 } = await flow.startStory(
@@ -202,7 +202,7 @@ describe('StoryFlow epic commit', () => {
 
     const epicRun = await flow.advanceEpicToCommit(EPIC, [s1, s2]);
     expect(epicRun.epicMembers).toEqual([s1, s2]);
-    expect((await flow.report(s1)).status).toBe('ready-for-commit');
+    expect((await flow.report(s1)).status).toBe('implemented');
   });
 
   it('should keep an epic commit run in commit phase across 4 browser-qa repair loops and skip unchanged unit-tests and validate-tests on e2e fixes', async () => {

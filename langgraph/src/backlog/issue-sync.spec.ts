@@ -46,11 +46,11 @@ describe('GithubIssueSync.show', () => {
     const fake = new FakeGh();
     fake.labels = ['user-story', 'status: building'];
 
-    const synced = await syncOver(fake).show(origin, 'ready-for-commit');
+    const synced = await syncOver(fake).show(origin, 'implemented');
 
-    expect(synced).toEqual({ state: 'updated', on: ON.toISOString(), detail: 'issue #38 shows "ready-for-commit"' });
+    expect(synced).toEqual({ state: 'updated', on: ON.toISOString(), detail: 'issue #38 shows "implemented"' });
     expect(fake.edits()).toContainEqual([
-      'issue', 'edit', '38', '-R', 'demo/site', '--add-label', 'status: ready for commit', '--remove-label', 'status: building',
+      'issue', 'edit', '38', '-R', 'demo/site', '--add-label', 'status: implemented', '--remove-label', 'status: building',
     ]);
     expect(fake.edits()).toContainEqual(['issue', 'edit', '36', '-R', 'demo/site', '--add-label', 'status: working']);
   });
@@ -95,9 +95,9 @@ describe('GithubIssueSync.closeBuilt', () => {
     ];
     fake.epicSummary = { total: 1, completed: 1 };
 
-    const synced = await syncOver(fake).closeBuilt(origin, 'ready-for-commit');
+    const synced = await syncOver(fake).closeBuilt(origin, 'implemented');
 
-    expect(synced.detail).toBe('issue #38 closed (ready-for-commit)');
+    expect(synced.detail).toBe('issue #38 closed (implemented)');
     expect(fake.edits()).toContainEqual(['issue', 'close', '38', '-R', 'demo/site', '--reason', 'completed']);
     expect(fake.edits()).toContainEqual(['issue', 'close', '39', '-R', 'demo/site', '--reason', 'completed']);
     expect(fake.edits()).not.toContainEqual(['issue', 'close', '40', '-R', 'demo/site', '--reason', 'completed']);

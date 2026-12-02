@@ -40,7 +40,7 @@ export class ObservedIssueSync implements IssueSync {
     return this.#observed(origin, record, () => this.inner.show(origin, stage));
   }
 
-  closeBuilt(origin: StoryOrigin, stage: 'ready-for-commit' | 'awaiting-commit'): Promise<GithubSync> {
+  closeBuilt(origin: StoryOrigin, stage: 'implemented' | 'ready-for-commit'): Promise<GithubSync> {
     const record = () => this.progress.closes(origin.issue, stage);
     return this.#observed(origin, record, () => this.inner.closeBuilt(origin, stage));
   }

@@ -5,7 +5,7 @@ import type { Plan, Story } from '../domain/plan.js';
 import type { ProjectSheet } from '../domain/sheet.js';
 import type { StepName } from '../domain/steps.js';
 
-export type StoryStatus = 'planning' | 'working' | 'ready-for-commit' | 'finished' | 'needs-user' | 'abandoned';
+export type StoryStatus = 'planning' | 'working' | 'implemented' | 'finished' | 'needs-user' | 'abandoned';
 
 export interface StoryOrigin {
   readonly issue: string;

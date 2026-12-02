@@ -101,7 +101,7 @@ export async function finalizeEpicMembers(context: EpicRunnerContext, epicReport
       { status: 'finished', commitRequested: true, commitConfirmed: false, position: state.queue?.length ?? 0 },
       member.next === 'nothing' ? context.lastNodeOf(member) : undefined,
     );
-    const github = await context.issues.closeBuilt(member.origin, 'awaiting-commit');
+    const github = await context.issues.closeBuilt(member.origin, 'ready-for-commit');
     context.recordSync(memberId, github);
     await context.journal.stepsJudged({ storyId: memberId, status: 'finished', entries: [] });
   }

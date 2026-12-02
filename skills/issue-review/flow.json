@@ -16,7 +16,7 @@
       "id": "review",
       "name": "Rever todas as issues",
       "doneBy": "issue-review",
-      "task": "List every open issue of each repository named in the request with gh. For each one, compare it with the stories of the flow engine, any finished decision runs reported by sync_github (and settled decisions in recall_notes), the backlog (read_backlog), the git log of the default branch and the code. Decide one action per issue: keep; fix its labels, size, parent or body to match what was approved; close as completed with the evidence (commit, story, or settled decision); close as duplicate of the issue it repeats; or close as not planned when it no longer makes sense. Keep parent epics open while sub-stories remain. Hand back one finding per issue that needs an action: \"#<n>: <action> — <reason and evidence>\".",
+      "task": "List every open issue of each repository named in the request with gh, and check git status and git log of the default branch for each repository. For each open issue, compare it with the stories of the flow engine, any finished decision runs reported by sync_github (and settled decisions in recall_notes), the backlog (read_backlog), the git log of the default branch and git status. Decide one action per issue: keep; fix its labels, size, parent or body to match what was approved; close as completed only when committed on the default branch (or for a pure non-code decision issue, when the decision is settled); close as duplicate of the issue it repeats; or close as not planned when it no longer makes sense. Never close an epic or code issue while the repository has uncommitted changes for it. Keep parent epics open while sub-stories remain or while any epic work is uncommitted. Hand back one finding per issue that needs an action: \"#<n>: <action> — <reason and evidence>\".",
       "fields": {
         "findings": "list"
       },
@@ -26,7 +26,7 @@
       "id": "apply",
       "name": "Corrigir o GitHub",
       "doneBy": "issue-review",
-      "task": "Apply every finding with gh: edit labels, size, parent and body; close with the reason (completed, duplicate, not planned) and a short comment in English that gives the evidence. Close an epic whose sub-issues are all closed. Never delete an issue. Hand back what changed, the links of the issues you closed, and a one-line summary that says whether GitHub now matches the real state.",
+      "task": "Apply every finding with gh: edit labels, size, parent and body; close with the reason (completed, duplicate, not planned) and a short comment in English that gives the evidence. Only close an epic when its sub-issues are all closed AND the repository has no uncommitted changes for that epic. Never delete an issue. Hand back what changed, the links of the issues you closed, and a one-line summary that says whether GitHub now matches the real state.",
       "fields": {
         "changed": "list",
         "closedIssues": "optional-urls",

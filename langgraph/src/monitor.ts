@@ -11,6 +11,8 @@ import { latestStoryThreads } from './store/story-threads.js';
 import { ClaudeEstimate } from './limits/claude-estimate.js';
 import { readClaudeLimits } from './limits/claude-limits.js';
 import { LimitLedger } from './limits/limit-ledger.js';
+import { HealthWatchdog, parseHealthEndpoints } from './local/health-watchdog.js';
+import { createLocalLlmClient } from './local/local-llm.js';
 import { PostgresNoteArchive } from './memory/note-archive.js';
 import { ChangeFeed } from './monitor/change-feed.js';
 import { fileClock } from './monitor/engine-clock.js';
@@ -109,6 +111,20 @@ function reportOnce(fault: string): void {
   }
 }
 
+const engine = new EngineServers(serverProcesses, fileClock(SERVER_SCRIPTS.engine, STARTED_ON), RESTART_SIGNAL);
+const watchdog = new HealthWatchdog({
+  workspaceRoot: workspaceRootBesideAgents(),
+  checkDatabase: async () => {
+    await database.rows('SELECT 1');
+  },
+  checkEngine: async () => {
+    const status = await engine.status();
+    return { runningCount: status.servers.length, needsRestart: status.servers.some((server) => server.outdated) };
+  },
+  endpoints: parseHealthEndpoints(),
+  localLlm: createLocalLlmClient(),
+});
+
 createMonitorApi({
   database,
   queries: new MonitorQueries(database),
@@ -116,7 +132,8 @@ createMonitorApi({
   backlog: new PostgresBacklogArchive(database),
   feed,
   refreshLimits: sampleLimitsNow,
-  engine: new EngineServers(serverProcesses, fileClock(SERVER_SCRIPTS.engine, STARTED_ON), RESTART_SIGNAL),
+  engine,
+  watchdog,
 }).listen(PORT, '127.0.0.1', () => {
   console.log(`The monitor serves http://127.0.0.1:${PORT}`);
 });
@@ -124,3 +141,10 @@ repeatedly(sampleLimitsNow, SAMPLE_LIMITS_EVERY_MS);
 repeatedly(closeCommittedStories, SAMPLE_LIMITS_EVERY_MS);
 repeatedly(retireIdleServers, SWEEP_IDLE_SERVERS_EVERY_MS);
 repeatedly(() => oneAtATime(readActivity), READ_ACTIVITY_EVERY_MS);
+repeatedly(async () => {
+  const report = await watchdog.runOnce();
+  if (!report.healthy) {
+    console.error(`Watchdog alert: ${report.summary}`);
+  }
+  feed.announce();
+}, SAMPLE_LIMITS_EVERY_MS);

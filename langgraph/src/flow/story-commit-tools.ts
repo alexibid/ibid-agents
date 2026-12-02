@@ -21,7 +21,7 @@ export class PendingCommitConfirmationError extends Error {
   }
 }
 
-const ISSUE_AGENTS: ReadonlySet<string> = new Set(['project-manager', 'issue-review']);
+const ISSUE_AGENTS: ReadonlySet<string> = new Set(['project-manager']);
 const REPO_PATTERN = /(?:^|[^\w/])([\w.-]+\/[\w.-]+)\b/;
 const FOLLOW_UP_REQUEST = /\bfollow[- ]?ups?\b|\bfinished\b|\bawaiting[- ]commit\b/i;
 const POST_FINISH_PM_HINT = /\bfollow[- ]?ups?\b|\bfinished\b|\bawaiting[- ]commit\b|\bclose\b|\bfechar\b/i;
@@ -38,7 +38,7 @@ export async function advanceSingleStory(
       (candidate) =>
         (candidate.epicMembers?.length ?? 0) === 0 &&
         candidate.origin.epic === report.origin.epic &&
-        (candidate.status === 'ready-for-commit' || (candidate.status === 'working' && candidate.phase === 'commit')),
+        (candidate.status === 'implemented' || (candidate.status === 'working' && candidate.phase === 'commit')),
     );
     if (readyInEpic.length > 1) {
       throw new Error(
@@ -111,7 +111,7 @@ async function allReports(storyFlow: StoryFlow, workspace: StoryWorkspace): Prom
 
 async function unconfirmedFinishedReports(reports: readonly StoryReport[], workspace: StoryWorkspace): Promise<StoryReport[]> {
   const finished = reports.filter(
-    (entry) => entry.status === 'finished' && (entry.files.length > 0 || (entry.epicMembers?.length ?? 0) > 0),
+    (entry) => entry.status === 'finished' && (entry.epicMembers?.length ?? 0) > 0,
   );
   const results: StoryReport[] = [];
   for (const entry of finished) {

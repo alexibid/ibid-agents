@@ -42,14 +42,14 @@ export interface BoardEpic {
   readonly stories: readonly BoardCard[];
 }
 
-const DONE_STAGES = new Set(['pronta para commit', 'a verificar', 'à espera do commit']);
+const DONE_STAGES = new Set(['implementada', 'a verificar', 'pronta para commit']);
 const STAGE_NAMES: Readonly<Record<string, string>> = {
   working: 'a trabalhar',
   building: 'a construir',
-  'ready for commit': 'pronta para commit',
+  implemented: 'implementada',
   verifying: 'a verificar',
   blocked: 'bloqueada',
-  'awaiting commit': 'à espera do commit',
+  'ready for commit': 'pronta para commit',
   'in progress': 'em curso',
 };
 

@@ -18,7 +18,8 @@ steps and face the same checks.
 | `hold_story` | Pause a story before the commit steps: nothing that judges the change runs until `advance_to_commit` |
 | `resume_story` | Take up a story that stopped as `needs-user`, at the failed step, with fresh attempts |
 | `link_story_issue` | Record the issue and epic of a story that started without them |
-| `confirm_commit` | Close at once what the monitor closes by itself within a minute after the commit: the story's issue and a complete epic |
+| `confirm_commit` | Optional for a standalone finished story: mark its issue done at once |
+| `confirm_epic_commit` | Confirm a finished epic commit, mark its stories done, and close the epic |
 | `sync_github` | Bring every issue linked to a story in line with its stage |
 | `set_conversation_title` | Antigravity only: rename the conversation after the story |
 | `flow_cost` | Measure steps, failures, skipped repeats, test, screen and agent steps per story |

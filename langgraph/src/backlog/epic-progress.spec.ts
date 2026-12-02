@@ -9,10 +9,10 @@ describe('progressFrom', () => {
     expect(progressFrom(EPIC, epicIssue)).toEqual({ url: EPIC, title: 'Progressive HTML delivery', done: 1, total: 4 });
   });
 
-  it('should count built stories (ready for commit, verifying, awaiting commit) as done alongside closed ones', () => {
+  it('should count built stories (implemented, verifying, ready for commit) as done alongside closed ones', () => {
     const subIssues = [
       { state: 'closed', labels: [] },
-      { state: 'open', labels: [{ name: 'status: ready for commit' }] },
+      { state: 'open', labels: [{ name: 'status: implemented' }] },
       { state: 'open', labels: [{ name: 'status: verifying' }] },
       { state: 'open', labels: [{ name: 'status: building' }] },
     ];

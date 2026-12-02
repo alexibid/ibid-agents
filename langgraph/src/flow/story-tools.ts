@@ -5,6 +5,8 @@ import { ensureNoPendingDecision, PendingDecisionReviewError, type DecisionRunRe
 import { IssueNotFoundError, verifyGithubIssues } from '../agent-runs/github-link.js';
 import { EpicProgressReader, type EpicProgress } from '../backlog/epic-progress.js';
 import { setAntigravityTitle } from '../session/antigravity-title.js';
+import type { BackgroundTestRunner } from '../local/background-test-runner.js';
+import { withBackgroundTests } from '../local/background-test-tools.js';
 import type { StoryFlow, StoryReport } from '../story-flow.js';
 import { advanceSingleStory, confirmStoryOrEpic } from './story-commit-tools.js';
 import type { StoryOrigin } from './state.js';
@@ -28,8 +30,12 @@ export function registerStoryTools(
   storyFlow: StoryFlow,
   workspace: StoryWorkspace,
   epics = new EpicProgressReader(),
+  backgroundTests?: BackgroundTestRunner,
 ): void {
-  const answer = async (report: StoryReport) => text({ ...report, epic: await epicOf(report.origin, epics) });
+  const answer = async (report: StoryReport) =>
+    text(withBackgroundTests({ ...report, epic: await epicOf(report.origin, epics) }, backgroundTests));
+  const compactWithTests = (report: StoryReport) =>
+    compactText(withBackgroundTests(slimReport(report) as unknown as Record<string, unknown>, backgroundTests));
 
   server.registerTool(
     'start_story',
@@ -74,7 +80,7 @@ export function registerStoryTools(
           .describe('Work outside this story worth doing later, such as a stale document; the project manager files it'),
       },
     },
-    async ({ storyId, ...plan }) => storyFlow.submit(storyId, plan).then(slimReport).then(compactText, refusal),
+    async ({ storyId, ...plan }) => storyFlow.submit(storyId, plan).then(compactWithTests, refusal),
   );
 
   server.registerTool(
@@ -87,7 +93,7 @@ export function registerStoryTools(
         handBack: z.record(z.string(), z.unknown()).describe('The evidence the current instruction asked for'),
       },
     },
-    async ({ storyId, handBack }) => storyFlow.submit(storyId, handBack).then(slimReport).then(compactText, refusal),
+    async ({ storyId, handBack }) => storyFlow.submit(storyId, handBack).then(compactWithTests, refusal),
   );
 
   server.registerTool(
@@ -114,13 +120,13 @@ export function registerStoryTools(
     'advance_epic_to_commit',
     {
       description:
-        'When the user asks to commit an epic (or a chosen set of ready-for-commit stories): runs build, lint, rule checks, unit tests, validation, browser QA, UX critique, review, and final verification ONCE across all ready-for-commit stories of the epic (observing any quick-change or manual edits in the project).',
+        'When the user asks to commit an epic (or a chosen set of implemented stories): runs build, lint, rule checks, unit tests, validation, browser QA, UX critique, review, and final verification ONCE across all implemented stories of the epic (observing any quick-change or manual edits in the project).',
       inputSchema: {
         epic: issueUrl.describe('The GitHub issue URL of the epic'),
         storyIds: z
           .array(z.string())
           .optional()
-          .describe('Optional explicit ready-for-commit story IDs to commit together; defaults to every ready-for-commit story of the epic'),
+          .describe('Optional explicit implemented story IDs to commit together; defaults to every implemented story of the epic'),
       },
     },
     async ({ epic, storyIds }) =>
@@ -171,7 +177,7 @@ export function registerStoryTools(
     'confirm_commit',
     {
       description:
-        'Required after the user commits a finished story (or epic commit run), before running /project-manager follow-ups or /issue-review: checks that none of its files is still uncommitted, closes its GitHub issue, and closes the epic when every sub-issue is done.',
+        'Optional after the user commits a standalone finished story (or confirms an epic commit run): checks that none of its files is still uncommitted, marks its GitHub issue done, and closes the epic when every sub-issue is done. Does not block issue closure or /issue-review.',
       inputSchema: { storyId: z.string() },
     },
     async ({ storyId }) =>
@@ -185,7 +191,7 @@ export function registerStoryTools(
     'confirm_epic_commit',
     {
       description:
-        'Required after the user commits a finished epic, before running /project-manager follow-ups or /issue-review: checks that none of its finished stories has uncommitted files, closes every story issue, and closes the epic issue.',
+        'After the user commits a finished epic: checks that none of its finished stories has uncommitted files, marks every story issue done, and closes the epic issue. Required before running /project-manager follow-ups for that epic.',
       inputSchema: { epic: issueUrl.describe('The GitHub issue URL of the epic') },
     },
     async ({ epic }) =>

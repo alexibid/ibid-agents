@@ -56,11 +56,11 @@ describe('CheckpointActiveStories across epics', () => {
     const database = new DatabaseSync(stateFile);
     database.exec(`create table checkpoints (thread_id text, checkpoint_ns text default '', checkpoint_id text, checkpoint blob)`);
     const insert = database.prepare('insert into checkpoints (thread_id, checkpoint_id, checkpoint) values (?, ?, ?)');
-    insert.run('same-ready', '1', checkpoint('ready-for-commit', ['shared.scss'], '2026-11-18T21:00:00.000Z', EPIC_A));
+    insert.run('same-ready', '1', checkpoint('implemented', ['shared.scss'], '2026-11-18T21:00:00.000Z', EPIC_A));
     insert.run('same-working', '1', checkpoint('working', ['busy.ts'], '2026-11-18T21:10:00.000Z', EPIC_A));
     insert.run('same-needs-user', '1', checkpoint('needs-user', ['paused.ts'], '2026-11-18T21:15:00.000Z', EPIC_A));
-    insert.run('other-ready', '1', checkpoint('ready-for-commit', ['other.ts'], '2026-11-18T21:20:00.000Z', EPIC_B));
-    insert.run('loose-ready', '1', checkpoint('ready-for-commit', ['loose.ts'], '2026-11-18T21:25:00.000Z', ''));
+    insert.run('other-ready', '1', checkpoint('implemented', ['other.ts'], '2026-11-18T21:20:00.000Z', EPIC_B));
+    insert.run('loose-ready', '1', checkpoint('implemented', ['loose.ts'], '2026-11-18T21:25:00.000Z', ''));
     insert.run('current', '1', checkpoint('planning', [], '2026-11-18T22:00:00.000Z', EPIC_A));
     database.close();
   });
@@ -69,7 +69,7 @@ describe('CheckpointActiveStories across epics', () => {
     await rm(folder, { recursive: true, force: true });
   });
 
-  it('should exclude earlier ready-for-commit stories regardless of epic while keeping active stories', async () => {
+  it('should exclude earlier implemented stories regardless of epic while keeping active stories', async () => {
     const active = new CheckpointActiveStories(stateFile);
     const expectedIds = ['same-needs-user', 'same-working'];
 
