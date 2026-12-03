@@ -19,6 +19,9 @@ Do the change the user asked for, now. Speed comes first: this is not a story.
 - Nothing is invented: content, copy and images come from what the user gave or the sources they
   named. When something is missing, ask the user before changing anything. (W66)
 - Touch only the files the change needs and keep the code others wrote as it is. (W67)
+- Image sizing (resize, compress, Upscayl, 1x, 1.75x, 2x and 3x density sets, replacing a picture)
+  is never done here, with any tool or script: start `image-editor` (`start_agent_run` with agent
+  `image-editor`), which runs on the local model. Other image changes stay in this flow, but never resizing, filters, density, Upscayl or compression.
 - Git stays read-only. Any command for the user runs to the end on its own.
 
 ## Flow

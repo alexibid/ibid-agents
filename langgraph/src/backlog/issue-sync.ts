@@ -39,6 +39,9 @@ const run = promisify(execFile);
 const GH_TIMEOUT_MS = 15000;
 const ISSUE_URL = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/(\d+)\/?$/;
 
+const API_ISSUE_URL = /^https:\/\/api\.github\.com\/repos\/([^/]+\/[^/]+)\/issues\/(\d+)\/?$/;
+const API_REPO_URL = /^https:\/\/api\.github\.com\/repos\/([^/]+\/[^/]+)\/?$/;
+
 export const NOT_SYNCING: IssueSync = {
   show: async () => notLinked(),
   closeBuilt: async () => notLinked(),
@@ -170,35 +173,24 @@ export class GithubIssueSync implements IssueSync {
   }
 
   private async labelOpenSubIssues(story: IssueAddress): Promise<void> {
-    for (const number of await this.openSubIssueNumbers(story)) {
-      await this.labelStage({ repository: story.repository, number: String(number) }, 'building');
+    for (const sub of await this.openSubIssues(story)) {
+      await this.labelStage(sub, 'building');
     }
-  }
-
-  private async openSubIssueNumbers(story: IssueAddress): Promise<number[]> {
-    const raw = await this.gh(['api', `${apiPathOf(story)}/sub_issues?per_page=100`]);
-    const items: unknown = raw.trim() === '' ? [] : JSON.parse(raw);
-    return (Array.isArray(items) ? items : [])
-      .filter((sub) => isObject(sub) && textIn(sub, 'state').toLowerCase() === 'open')
-      .map((sub) => numberIn(asObject(sub), 'number'))
-      .filter((number) => number > 0);
   }
 
   private async closeSubIssues(story: IssueAddress): Promise<void> {
+    for (const sub of await this.openSubIssues(story)) {
+      await this.gh(['issue', 'close', sub.number, '-R', sub.repository, '--reason', 'completed']);
+    }
+  }
+
+  private async openSubIssues(story: IssueAddress): Promise<IssueAddress[]> {
     const raw = await this.gh(['api', `${apiPathOf(story)}/sub_issues?per_page=100`]);
-    if (raw.trim() === '') {
-      return;
-    }
-    const items: unknown = JSON.parse(raw);
-    for (const sub of Array.isArray(items) ? items : []) {
-      if (!isObject(sub) || textIn(sub, 'state').toLowerCase() !== 'open') {
-        continue;
-      }
-      const subNumber = numberIn(sub, 'number');
-      if (subNumber > 0) {
-        await this.gh(['issue', 'close', String(subNumber), '-R', story.repository, '--reason', 'completed']);
-      }
-    }
+    const items: unknown = raw.trim() === '' ? [] : JSON.parse(raw);
+    return (Array.isArray(items) ? items : [])
+      .filter((sub): sub is Record<string, unknown> => isObject(sub) && textIn(sub, 'state').toLowerCase() === 'open')
+      .map((sub) => subIssueAddressOf(sub, story.repository))
+      .filter((address): address is IssueAddress => address !== undefined);
   }
 
   private async prepareLabels(repository: string): Promise<void> {
@@ -230,8 +222,26 @@ function nameOf(label: StageLabel | 'none'): string {
   return label === 'none' ? '' : label.name;
 }
 
-function asObject(value: unknown) {
-  return isObject(value) ? value : {};
+function subIssueAddressOf(sub: Record<string, unknown>, fallbackRepository: string): IssueAddress | undefined {
+  const fromHtml = addressOf(textIn(sub, 'html_url'));
+  if (fromHtml !== undefined) {
+    return fromHtml;
+  }
+  const fromApi = apiIssueAddressOf(textIn(sub, 'url'));
+  if (fromApi !== undefined) {
+    return fromApi;
+  }
+  const subNumber = numberIn(sub, 'number');
+  if (subNumber <= 0) {
+    return undefined;
+  }
+  const repoMatch = API_REPO_URL.exec(textIn(sub, 'repository_url'));
+  return { repository: repoMatch?.[1] ?? fallbackRepository, number: String(subNumber) };
+}
+
+function apiIssueAddressOf(url: string): IssueAddress | undefined {
+  const match = API_ISSUE_URL.exec(url);
+  return match?.[1] === undefined || match[2] === undefined ? undefined : { repository: match[1], number: match[2] };
 }
 
 function notLinked(): GithubSync {

@@ -8,6 +8,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from quality import smallest_above
+
 FORMATS = {"webp": "WEBP", "avif": "AVIF", "jpeg": "JPEG", "png": "PNG"}
 GRAVITIES = {"center": (0.5, 0.5), "top": (0.5, 0.0), "bottom": (0.5, 1.0), "left": (0.0, 0.5), "right": (1.0, 0.5)}
 
@@ -71,6 +73,14 @@ def run(arguments):
         image = cropped_to_box(image, arguments.box)
     if arguments.width:
         image = resized(image, arguments.width)
+    if arguments.min_ssim is not None:
+        if arguments.format != "webp":
+            sys.exit("--min-ssim works with webp only")
+        data, quality, score, passed = smallest_above(image, arguments.min_ssim)
+        Path(arguments.output).write_bytes(data)
+        report = described(arguments.output)
+        return {"before": described(source), "after": report, "quality": quality, "ssim": round(score, 4),
+                "ssimFloor": arguments.min_ssim, "meetsFloor": passed, "kb": round(report["bytes"] / 1024, 1)}
     if arguments.max_kb:
         data, quality = smallest_within(image, arguments.format, arguments.max_kb)
     else:
@@ -93,6 +103,7 @@ def main():
     make.add_argument("--width", type=int, help="largest width in pixels; never enlarges")
     make.add_argument("--format", choices=sorted(FORMATS), default="webp")
     make.add_argument("--quality", type=int, default=80)
+    make.add_argument("--min-ssim", type=float, help="webp only: smallest file whose SSIM against the resized source stays at or above this")
     make.add_argument("--max-kb", type=int, help="highest quality that fits this size")
     arguments = parser.parse_args()
     result = described(arguments.input) if arguments.command == "info" else run(arguments)

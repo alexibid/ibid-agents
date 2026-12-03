@@ -5,9 +5,9 @@
       "id": "sync",
       "name": "Sincronizar as stories",
       "doneBy": "issue-review",
-      "task": "Call sync_github on ibid-langgraph. It brings every issue linked to a story in line with where the story stands and lists finished decision runs tied to GitHub issues. Hand back its one-line result per story, any pending decision runs, and whether everything is up to date.",
+      "task": "Call sync_github on ibid-langgraph. It brings every issue linked to a story in line with where the story stands and lists finished decision runs tied to GitHub issues. Hand back its one-line result per story (empty [] if none), any pending decision runs, and whether everything is up to date.",
       "fields": {
-        "stories": "list",
+        "stories": "optional-list",
         "allUpToDate": "text"
       },
       "calls": []
@@ -16,23 +16,26 @@
       "id": "review",
       "name": "Rever todas as issues",
       "doneBy": "issue-review",
-      "task": "List every open issue of each repository named in the request with gh, and check git status and git log of the default branch for each repository. For each open issue, compare it with the stories of the flow engine, any finished decision runs reported by sync_github (and settled decisions in recall_notes), the backlog (read_backlog), the git log of the default branch and git status. Decide one action per issue: keep; fix its labels, size, parent or body to match what was approved; close as completed only when committed on the default branch (or for a pure non-code decision issue, when the decision is settled); close as duplicate of the issue it repeats; or close as not planned when it no longer makes sense. Never close an epic or code issue while the repository has uncommitted changes for it. Keep parent epics open while sub-stories remain or while any epic work is uncommitted. Hand back one finding per issue that needs an action: \"#<n>: <action> — <reason and evidence>\".",
+      "task": "List every open issue of each repository named in the request using the github_issue MCP tool (action: list, and action: view when details are needed) on ibid-langgraph, and check git status and git log of the default branch for each repository. Compare each open issue with the stories of the flow engine, any finished decision runs reported by sync_github (and settled decisions in recall_notes), the backlog (read_backlog), the git log of the default branch, and git status. Produce a closed, deterministic list of actions for /issue-writer (empty [] if no issue needs any change). Each action entry must state: repository (owner/name), issue number and full URL, target DB state (workState + stage for sync_backlog_state, or none), exact github_issue action (keep, edit title/body/labels, comment, or close with reason completed or not planned), and the exact English comment or body text (describing only the work, never mentioning agents, skills, or LangGraph). Never close an epic or code issue while uncommitted changes exist for it, and keep parent epics open while sub-issues remain open.",
       "fields": {
-        "findings": "list"
+        "actions": "optional-list",
+        "summary": "text"
       },
       "calls": []
     },
     {
       "id": "apply",
-      "name": "Corrigir o GitHub",
+      "name": "Executar via issue-writer",
       "doneBy": "issue-review",
-      "task": "First call sync_backlog_state on ibid-langgraph for every issue whose state changes (to update and verify the database and app Monitor first; never proceed to GitHub if DB verification fails). Only after the DB is verified, apply every finding with gh: edit labels, size, parent and body; close with the reason (completed, duplicate, not planned) and a short comment in English that gives the evidence. Only close an epic when its sub-issues are all closed AND the repository has no uncommitted changes for that epic. Never delete an issue. Hand back what changed, the links of the issues you closed, and a one-line summary that says whether GitHub now matches the real state.",
+      "task": "If actions from review is empty, hand back changed: [], closedIssues: [], and a one-line summary confirming GitHub already matches the real state. Otherwise, delegate execution of the closed action list to /issue-writer (which always updates and verifies the database first via sync_backlog_state, and only then syncs to GitHub via the github_issue MCP tool on ibid-langgraph). Hand back what /issue-writer changed, the links of closed issues, and a one-line summary confirming whether GitHub now matches the real state.",
       "fields": {
-        "changed": "list",
+        "changed": "optional-list",
         "closedIssues": "optional-urls",
         "summary": "text"
       },
-      "calls": []
+      "calls": [
+        "issue-writer"
+      ]
     }
   ]
 }

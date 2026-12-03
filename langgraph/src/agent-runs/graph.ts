@@ -18,10 +18,14 @@ export interface RunInstruction {
   readonly request: string;
   readonly earlierResults: Readonly<Record<string, unknown>>;
   readonly lastResult: AgentRunStateValue['history'][number] | 'none';
+  readonly executor?: 'local-image';
+  readonly executorNote?: string;
 }
 
 export const MAX_ATTEMPTS = 3;
 const USER = 'user';
+export const LOCAL_IMAGE_NOTE =
+  'Image sizing runs on the local model, not on Claude. Do not spawn a subagent for this step: when every output name and width is already known, call run_image_batch on ibid-langgraph with this runId, the absolute images folder and the list of jobs: it runs them all in parallel with no model turn; otherwise call run_local_image_sizing with this runId, the absolute images folder and the request. Use its report for the hand-back. If it returns an error (executor disabled, model unreachable, turn cap), stop, tell the user the error and wait; never do the sizing with Claude.';
 
 export function buildAgentRunGraph(
   definition: AgentFlowDefinition,
@@ -95,5 +99,6 @@ function instructionFor(definition: AgentFlowDefinition, step: FlowStep, state: 
     request: state.request,
     earlierResults: state.results,
     lastResult: state.history.at(-1) ?? 'none',
+    ...(step.executor === undefined ? {} : { executor: step.executor, executorNote: LOCAL_IMAGE_NOTE }),
   };
 }

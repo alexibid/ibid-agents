@@ -1,0 +1,99 @@
+{
+  "title": "Image editor",
+  "route": {
+    "step": "kind",
+    "field": "work",
+    "values": [
+      "sizing",
+      "replacing"
+    ]
+  },
+  "steps": [
+    {
+      "id": "kind",
+      "name": "Tipo",
+      "doneBy": "image-editor",
+      "task": "Say which work the request is. \"sizing\": make new WebP files (resize, compress, Upscayl enlargement, density sets 1x, 1.75x, 2x and 3x, per device) next to the sources, replacing nothing. \"replacing\": the same, then show before and after comparisons and replace a picture already in use, only after the user approved. The request must already carry the base width of each picture (mobile 375 px, desktop 750 px, or what the project sheet says) and the folder. Restate it. This agent never creates or draws an image.",
+      "fields": {
+        "work": "text",
+        "request": "text"
+      },
+      "calls": []
+    },
+    {
+      "id": "inspect",
+      "name": "Inspecionar",
+      "doneBy": "image-editor",
+      "task": "Read the width, height, format and bytes of every picture of the request with the local executor (list_images, image_info). Report which sources are narrower than the 3x width of their base.",
+      "fields": {
+        "pictures": "list",
+        "tooSmall": "optional-list"
+      },
+      "calls": [],
+      "executor": "local-image"
+    },
+    {
+      "id": "upscale",
+      "name": "Ampliar",
+      "doneBy": "image-editor",
+      "task": "Enlarge, with the local executor (upscale_image, Upscayl), every source narrower than the 3x width of its base to that width, as a new WebP file. When none is too small, hand back an empty list.",
+      "fields": {
+        "upscaled": "optional-files",
+        "report": "optional-list"
+      },
+      "calls": [],
+      "executor": "local-image"
+    },
+    {
+      "id": "size-images",
+      "name": "Dimensionar",
+      "doneBy": "image-editor",
+      "task": "Make the density sets (1x, 1.75x, 2x and 3x, the 1.75x file named -1-75x; there is no 4x) as new WebP files with the local executor. When every output name and width is known, use run_image_batch (parallel, no model turn); otherwise make_density_set and make_variant. Every file is the smallest that stays above the quality floor. Report per file its width, size in KB and quality score; say which files missed the floor. Never overwrite a file.",
+      "fields": {
+        "images": "files",
+        "imageReport": "list"
+      },
+      "calls": [],
+      "executor": "local-image"
+    },
+    {
+      "id": "compare",
+      "name": "Comparar",
+      "doneBy": "image-editor",
+      "task": "With the local executor (compare_pictures, into a scratch folder outside any git repository) make one before and after comparison per candidate, full view and zoomed crop. Look at each one yourself and redo or drop any candidate with distortion, invented detail or broken text.",
+      "fields": {
+        "comparisons": "files",
+        "findings": "list"
+      },
+      "calls": [],
+      "onlyFor": "replacing",
+      "executor": "local-image"
+    },
+    {
+      "id": "approval",
+      "name": "Aprovação",
+      "doneBy": "user",
+      "task": "Show the user every comparison and wait for an explicit yes. Quote the user's exact words in \"userWords\" and list the approved pictures. Never infer a yes; replace nothing before it.",
+      "fields": {
+        "userApproved": "yes",
+        "userWords": "text",
+        "approvedPictures": "list"
+      },
+      "calls": [],
+      "onlyFor": "replacing"
+    },
+    {
+      "id": "replace",
+      "name": "Substituir",
+      "doneBy": "image-editor",
+      "task": "With the local executor (replace_picture) copy only the approved candidates over their pictures, keeping the format and file names. Check size, format and bytes of each replaced file, and report outdated generated variants; delete one only with the user's yes.",
+      "fields": {
+        "replacedFiles": "files",
+        "checks": "list"
+      },
+      "calls": [],
+      "onlyFor": "replacing",
+      "executor": "local-image"
+    }
+  ]
+}

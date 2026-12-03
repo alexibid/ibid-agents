@@ -12,7 +12,8 @@ import { PostgresBacklogArchive } from './backlog/backlog-archive.js';
 import { PostgresBacklogProgress } from './backlog/backlog-progress.js';
 import { EpicProgressReader } from './backlog/epic-progress.js';
 import { registerBacklogTools } from './backlog/backlog-tools.js';
-import { agentRunFlowOf } from './agent-runs/setup.js';
+import { registerGithubIssueTools } from './backlog/github-issue-tools.js';
+import { agentRunFlowOf, SKILLS_DIRECTORY } from './agent-runs/setup.js';
 import { buildCoachGraph } from './coach/graph.js';
 import { CoachFlow, type CoachReport } from './coach-flow.js';
 import { agentRunsStateFile, readConfiguration } from './configuration.js';
@@ -36,6 +37,8 @@ import { BackgroundTestRunner } from './local/background-test-runner.js';
 import { registerBackgroundTestTools } from './local/background-test-tools.js';
 import { registerContentWriterTools } from './local/content-writer.js';
 import { createLocalLlmClient } from './local/local-llm.js';
+import { registerImageSizingTools } from './local/image-sizing/register.js';
+import { pythonScriptRunner, UPSCALE_TIMEOUT_MS } from './local/image-sizing/script-runner.js';
 import { registerMemoryTools } from './memory/memory-tools.js';
 import { PostgresNoteArchive } from './memory/note-archive.js';
 import { Database } from './store/database.js';
@@ -158,6 +161,12 @@ registerMemoryTools(server, notes);
 registerHandoffTools(server, new PostgresHandoffArchive(database), { localLlm, notes });
 registerAgentRunTools(server, agentRuns, (attempt) => ensureCommitConfirmedBeforeIssueWork(storyFlow, workspace, attempt), backgroundTests);
 registerBacklogTools(server, new PostgresBacklogArchive(database), new PostgresBacklogProgress(database), tellMonitorSomethingChanged);
+registerGithubIssueTools(server);
+registerImageSizingTools(server, agentRuns, {
+  llm: createLocalLlmClient({ timeoutMs: 60_000 }),
+  run: pythonScriptRunner(join(SKILLS_DIRECTORY, 'image-editor', 'scripts', 'images.py')),
+  pictures: pythonScriptRunner(join(SKILLS_DIRECTORY, 'image-editor', 'scripts', 'pictures.py'), UPSCALE_TIMEOUT_MS),
+});
 await server.connect(new StdioServerTransport());
 
 const activity = new ActivityRecorder(activityFileOf(ACTIVITY_DIRECTORY, process.ppid));

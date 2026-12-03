@@ -55,14 +55,38 @@ and comes back as a warning.
 - The snapshot changes only inside a story; the brief says why and which pages change.
 - Routes come from the snapshot at bootstrap. Never rebuild `router.config` at runtime.
 
-## Feature pictures
+## Content pictures
 
-- Sources live in `apps/ibid-website/public/images`, are WebP (not AVIF) and measure at least
-  1131 by 2208 pixels.
+- Sources live in `apps/ibid-website/public/images`, are WebP (not AVIF) and are never replaced
+  without an approved comparison. A replacement shows the same screen, view, language and data.
+- Every picture of the content, feature or gallery, exists as one file per device and density,
+  named `<name>-<device>-<density>.webp`, with `device` `mobile` or `desktop` (feature pictures:
+  `<name>-feature-<device>-<density>.webp`). A visitor downloads only the file of their device and
+  density, never one of another device or density.
+- Densities are `1x`, `1.75x`, `2x` and `3x`. There is no `4x`. The 1.75x file is named
+  `<name>-1-75x.webp`, never with a dot; it exists so that a phone with density 1.75 (the Moto G Power
+  in Lighthouse needs about 649 px for a 371 px slot) does not jump to the 2x file.
+- The base width (1x) depends on the device and the kind of picture:
+
+  | Kind | Base (1x) | 1.75x | 2x | 3x |
+  | --- | --- | --- | --- | --- |
+  | Mobile (feature and gallery) | 375 px | 656 px | 750 px | 1125 px |
+  | Desktop feature | 750 px | 1313 px | 1500 px | 2250 px |
+  | Desktop gallery | 403 px | 705 px | 806 px | 1209 px |
+
+- A source is at least the 3x width of its base. A smaller source is enlarged with Upscayl, by the
+  image editor, before the variants are made.
+- Every generated file is WebP at the smallest size whose SSIM against the resized source is at
+  least 0.95. Its width, size in KB and score are reported; a file below the floor is reported.
+- Responsive images (`<picture>` / `<img srcset>`) and `<link rel="preload" as="image">` resource
+  hints list the `1x`, `1.75x`, `2x` and `3x` files of the device they serve, so a `DPR: 3` viewport
+  never loads or preloads a `1x` file.
+- The first visible content picture of a page (above the fold) is preloaded in the `<head>` with the
+  exact `imagesrcset`, `imagesizes` and `media` of its `<img>`, and the `<img>` has
+  `fetchpriority="high"`, `loading="eager"` and `decoding="sync"`. Every other picture has
+  `loading="lazy"`, no `fetchpriority` and no preload.
 - The export writes smaller variants named `<source>-<width>x<height>.webp` and never rewrites one
   that exists: after a source is replaced under the same name, its old variants are outdated.
-- A replacement shows the same screen, view, language and data, and is approved before it is
-  published.
 
 ## Configurations
 

@@ -26,10 +26,10 @@ class FakeGh {
     if (path.endsWith('/sub_issues?per_page=100')) {
       return JSON.stringify(this.subIssues);
     }
-    if (path.endsWith('/issues/36')) {
+    if (path.endsWith('/issues/36') || path.endsWith('/issues/1')) {
       return JSON.stringify({ labels: this.epicLabels.map((name) => ({ name })), sub_issues_summary: this.epicSummary });
     }
-    if (path.endsWith('/issues/38')) {
+    if (path.endsWith('/issues/38') || /\/issues\/\d+$/.test(path)) {
       return JSON.stringify({ labels: this.labels.map((name) => ({ name })) });
     }
     return '';
@@ -106,6 +106,27 @@ describe('GithubIssueSync.show', () => {
     expect(synced.state).toBe('not linked');
     expect(fake.calls).toEqual([]);
   });
+
+  it('should label cross-repository sub-issues using each sub-issue own repository', async () => {
+    const fake = new FakeGh();
+    const contentOrigin = {
+      issue: 'https://github.com/alexibid/ibid-content/issues/26',
+      epic: 'https://github.com/alexibid/ibid-content/issues/1',
+    };
+    fake.subIssues = [
+      {
+        number: 201,
+        state: 'open',
+        html_url: 'https://github.com/alexibid/ibid-website/issues/201',
+      },
+    ];
+
+    const synced = await syncOver(fake).show(contentOrigin, 'building');
+
+    expect(synced.state).toBe('updated');
+    expect(fake.edits()).toContainEqual(['issue', 'edit', '201', '-R', 'alexibid/ibid-website', '--add-label', 'status: working']);
+    expect(fake.edits()).not.toContainEqual(['issue', 'edit', '201', '-R', 'alexibid/ibid-content', '--add-label', 'status: working']);
+  });
 });
 
 describe('GithubIssueSync.closeBuilt', () => {
@@ -135,6 +156,28 @@ describe('GithubIssueSync.closeBuilt', () => {
     await syncOver(fake).closeBuilt(origin, 'implemented');
 
     expect(fake.edits()).toContainEqual(['issue', 'edit', '36', '-R', 'demo/site', '--remove-label', 'status: implemented']);
+  });
+
+  it('should close and label cross-repository sub-issues using each sub-issue own repository', async () => {
+    const fake = new FakeGh();
+    const contentOrigin = {
+      issue: 'https://github.com/alexibid/ibid-content/issues/26',
+      epic: 'https://github.com/alexibid/ibid-content/issues/1',
+    };
+    fake.subIssues = [
+      {
+        number: 201,
+        state: 'open',
+        html_url: 'https://github.com/alexibid/ibid-website/issues/201',
+      },
+    ];
+
+    const synced = await syncOver(fake).closeBuilt(contentOrigin, 'implemented');
+
+    expect(synced.state).toBe('updated');
+    expect(fake.edits()).toContainEqual(['issue', 'close', '26', '-R', 'alexibid/ibid-content', '--reason', 'completed']);
+    expect(fake.edits()).toContainEqual(['issue', 'close', '201', '-R', 'alexibid/ibid-website', '--reason', 'completed']);
+    expect(fake.edits()).not.toContainEqual(['issue', 'close', '201', '-R', 'alexibid/ibid-content', '--reason', 'completed']);
   });
 });
 

@@ -34,6 +34,7 @@ Every contract has the same six sections, in this order.
 | `nx.md` | `plan`, and `implement` when workspace files change | First version, from the Nx skills |
 | `archivist.md` | Before the story, and whenever something is concluded | First version |
 | `<project>-specialist.md` | `plan`, named by the sheet's `Specialist` field | One per app; composes `specialist.md` and names the project's team |
+| `image-editor.md` | Own flow, local Qwen executor; started by `assistant` and `content-creator` | First version; owns all image sizing and Upscayl work |
 | `flow-engineer.md` | Outside stories, on the flow engine itself | First version |
 
 None of the project specialists has been used on a real story yet.

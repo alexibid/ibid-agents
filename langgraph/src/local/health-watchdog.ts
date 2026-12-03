@@ -99,7 +99,7 @@ export class HealthWatchdog {
       process.env['LOCAL_LLM_URL'] ??
       (backend === 'mlx' ? 'http://127.0.0.1:11435' : 'http://127.0.0.1:11434')
     ).replace(/\/+$/, '');
-    const probeUrl = backend === 'mlx' ? `${baseUrl}/v1/models` : `${baseUrl}/api/tags`;
+    const probeUrl = backend === 'mlx' ? `${baseUrl}/health` : `${baseUrl}/api/tags`;
     return this.checkHttpEndpoint({ name: 'local-llm', url: probeUrl });
   }
 

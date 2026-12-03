@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 
-export const FIELD_KINDS = ['text', 'list', 'yes', 'urls', 'optional-urls', 'file', 'files', 'optional-files', 'passing-runs', 'backlog', 'published-issues', 'discovery-review'] as const;
+export const FIELD_KINDS = ['text', 'list', 'optional-list', 'yes', 'urls', 'optional-urls', 'file', 'files', 'optional-files', 'passing-runs', 'backlog', 'published-issues', 'discovery-review'] as const;
 
 const stepSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/),
@@ -12,6 +12,7 @@ const stepSchema = z.object({
   fields: z.record(z.string(), z.enum(FIELD_KINDS)),
   calls: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).default([]),
   onlyFor: z.string().min(1).optional(),
+  executor: z.literal('local-image').optional(),
 });
 
 const routeSchema = z.object({

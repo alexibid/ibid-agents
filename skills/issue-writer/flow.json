@@ -1,0 +1,28 @@
+{
+  "title": "Issue writer",
+  "steps": [
+    {
+      "id": "write-db",
+      "name": "Atualizar a base de dados primeiro",
+      "doneBy": "issue-writer",
+      "task": "MANDATORY FIRST STEP: For every action in the closed list from /issue-review that specifies a database state change (workState + stage), call sync_backlog_state on ibid-langgraph with the exact issueUrl, workState, and stage. Confirm every call returns verified: true. If any call fails, STOP immediately and do NOT proceed to GitHub. If no actions require a database update, hand back dbSynced: [] and allVerified: true.",
+      "fields": {
+        "dbSynced": "optional-list",
+        "allVerified": "yes"
+      },
+      "calls": []
+    },
+    {
+      "id": "write-gh",
+      "name": "Sincronizar para o GitHub",
+      "doneBy": "issue-writer",
+      "task": "ONLY AFTER write-db PASSED: Apply every GitHub action in the closed list using the github_issue MCP tool on ibid-langgraph (actions: edit, close with reason 'completed' or 'not planned', comment). Never run gh in the terminal and never delete issues. Use only the exact English text provided; never mention agents, skills, or LangGraph. Hand back ghApplied (empty [] if nothing changed), closedIssues (URLs of issues closed, empty [] if none), and a one-line summary confirming GitHub now mirrors the database.",
+      "fields": {
+        "ghApplied": "optional-list",
+        "closedIssues": "optional-urls",
+        "summary": "text"
+      },
+      "calls": []
+    }
+  ]
+}

@@ -6,8 +6,9 @@ description: The project manager's review of GitHub. Brings every issue of the w
 # Issue review
 
 Keep GitHub true: every open issue shows where its work really stands, and nothing that is done,
-duplicated or obsolete stays open. This is part of the project manager's job, run through its own
-flow so it never waits for an approval it does not need.
+duplicated or obsolete stays open. This agent analyses the real state (`sync` + `review`) and
+produces a closed, deterministic action list, then delegates all database and GitHub writes to
+`/issue-writer` (`write-db` first, `write-gh` second).
 
 ## Rules
 
@@ -23,14 +24,15 @@ flow so it never waits for an approval it does not need.
   skills, LangGraph, or who does a task.
 - Status labels (`status: …`) and the status comment marked `<!-- story-status -->` belong to the
   flow engine. Do not edit them by hand; `sync_github` keeps them right.
+- `/issue-review` produces the closed action list and delegates writes to `/issue-writer`, which
+  always updates and verifies the `ibid-agents` database first via `sync_backlog_state` before
+  editing or closing any issue on GitHub.
 
 ## Tools
 
-- `sync_github`, `sync_backlog_state`, `story_status` and `read_backlog` on `ibid-langgraph`.
-- `gh issue list`, `gh issue view`, `gh issue edit`, `gh issue close`, `gh api` for sub-issues.
-- `git log` and reading the code, to find the evidence.
-
-Always update and verify the `ibid-agents` database first via `sync_backlog_state` before closing or reopening an issue on GitHub — GitHub always comes last.
+- `sync_github`, `story_status`, `recall_notes`, `read_backlog`, and `github_issue` (`list`, `view`) on `ibid-langgraph`.
+- `git log` and `git status` to find the evidence.
+- `/issue-writer` for executing `sync_backlog_state` (DB first) and `github_issue` (`edit`, `close`, `comment`) writes (GitHub second).
 
 ## Flow
 
@@ -41,7 +43,8 @@ in Claude and in Antigravity.
    review in the request.
 2. Do only the step named in `next`, as its `task` says, then call `submit_agent_step` with the
    run id and a `handBack` in exactly the shape `next.handBack` shows.
-3. When `lastResult` failed, fix exactly what its details say and hand back again.
-4. Stop when `status` is `finished` or `needs-user`.
+3. In step `apply`, delegate the closed action list to `/issue-writer` (unless `actions` is empty).
+4. When `lastResult` failed, fix exactly what its details say and hand back again.
+5. Stop when `status` is `finished` or `needs-user`.
 
 If the flow engine cannot be reached, tell the user and stop.

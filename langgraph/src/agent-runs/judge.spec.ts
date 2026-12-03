@@ -61,6 +61,15 @@ describe('judgeHandBack', () => {
     expect((await judgeHandBack(step({ legalSources: 'optional-urls' }), {})).details[0]).toContain('empty when there is nothing to cite');
   });
 
+  it('should accept an empty list of optional items and refuse non-list values', async () => {
+    expect((await judgeHandBack(step({ findings: 'optional-list' }), { findings: [] })).passed).toBe(true);
+    expect((await judgeHandBack(step({ findings: 'optional-list' }), { findings: ['#1: keep'] })).passed).toBe(true);
+    expect((await judgeHandBack(step({ findings: 'optional-list' }), {})).details[0]).toContain('empty when there is nothing to report');
+    expect((await judgeHandBack(step({ findings: 'optional-list' }), { findings: 'not-a-list' })).details[0]).toContain(
+      'empty when there is nothing to report',
+    );
+  });
+
   it('should accept an empty list of optional files and still check any file given', async () => {
     expect((await judgeHandBack(step({ changed: 'optional-files' }), { changed: [] })).passed).toBe(true);
     expect((await judgeHandBack(step({ changed: 'optional-files' }), { changed: ['relative.yml'] })).details[0]).toContain(

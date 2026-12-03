@@ -23,6 +23,10 @@ const GONE = new Set([404, 410]);
 const CHECKS: Readonly<Record<FieldKind, Check>> = {
   text: async (value) => (isText(value) ? OK : 'must be a text that is not empty'),
   list: async (value) => (isList(value) ? OK : 'must be a list with at least one entry'),
+  'optional-list': async (value) => {
+    const items = optionalList(value);
+    return items !== undefined ? OK : 'must be a list, empty when there is nothing to report';
+  },
   yes: async (value) => (value === true ? OK : 'must be true, and only after the user said so in their own words'),
   urls: async (value) => (isList(value) ? firstProblem(value.map(String), unreachableUrl) : 'must be a list of links'),
   'optional-urls': async (value) => {
@@ -84,6 +88,7 @@ export function handBackShapeOf(step: FlowStep): string {
   const examples: Readonly<Record<FieldKind, unknown>> = {
     text: '<text>',
     list: ['<entry>'],
+    'optional-list': [],
     yes: true,
     urls: ['https://<source that opens>'],
     'optional-urls': [],

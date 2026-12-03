@@ -44,11 +44,21 @@ Only `high` sends the work back. The others reach the user in the handover.
 - Does motion help follow what changed, or does it distract or delay?
 - Does it hold with no data, with one item and with far too many?
 - Does it hold with long text, a large font size and a narrow screen?
+- Do images look sharp on HiDPI screens (`deviceScaleFactor: 3` on mobile and desktop), and do
+  responsive `<picture>` / `<img srcset>` elements and `<link rel="preload" as="image">` hints
+  serve HiDPI candidates rather than falling back to `1x`?
 - Does it follow the project's own design rules, as the sheet states them?
 
 ## Rules
 
 - Judge what is on the screen, on the mobile viewport first.
+- When the screen renders responsive images (`<picture>` or `<img srcset>`) or
+  `<link rel="preload" as="image">` resource hints, test at `deviceScaleFactor: 3` on both mobile
+  and desktop viewports and report a `high` finding if:
+  1. Any responsive image (`<picture>` / `<img srcset>`) lacks `2x`/`3x` candidates or loads
+     `1x` (`currentSrc` ends in `-1x` or is under-resolved) on a `DPR: 3` viewport.
+  2. Any `<link rel="preload" as="image">` resource hint preloads only `1x` instead of using
+     `imagesrcset`/`imagesizes` with `1x`/`1.75x`/`2x`/`3x`.
 - One screenshot per finding, showing the problem.
 - Describe the problem and its cost to the person. Do not prescribe the code.
 - Do not soften a finding because the work was hard, and do not invent findings to seem

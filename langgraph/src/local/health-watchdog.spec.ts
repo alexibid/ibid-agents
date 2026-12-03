@@ -26,6 +26,25 @@ describe('HealthWatchdog', () => {
     expect(watchdog.latest()).toEqual(report);
   });
 
+  it('reports the mlx server unhealthy when it lists models but its generation thread is dead', async () => {
+    const watchdog = new HealthWatchdog({
+      workspaceRoot: '/tmp/ws',
+      localLlmBackend: 'mlx',
+      localLlmUrl: 'http://127.0.0.1:11435',
+      checkDatabase: async () => undefined,
+      checkEngine: async () => ({ runningCount: 1, needsRestart: false }),
+      fetchImpl: async (input) =>
+        String(input).endsWith('/health')
+          ? new Response('{"status": "unavailable"}', { status: 503 })
+          : new Response('{"data": []}', { status: 200 }),
+    });
+
+    const report = await watchdog.runOnce();
+    const localLlm = report.services.find((service) => service.name === 'local-llm');
+    expect(localLlm).toMatchObject({ ok: false, detail: 'HTTP 503' });
+    expect(report.healthy).toBe(false);
+  });
+
   it('uses localLlm to summarize failing services when local-llm is healthy', async () => {
     const localLlm: LocalLlmClient = {
       invokeStructured: async () => ({ ok: true, data: { summary: 'PostgreSQL is unreachable.' } }) as never,

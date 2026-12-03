@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
 
-UPSCAYL = Path("/Applications/Upscayl.app/Contents/Resources")
+UPSCAYL = Path(os.environ.get("UPSCAYL_RESOURCES", "/Applications/Upscayl.app/Contents/Resources"))
 MODEL_SCALE = 4
 RATIO_TOLERANCE = 0.005
 PANEL_HEIGHT = 900
@@ -74,6 +75,20 @@ def upscale(arguments):
     return {"before": described(arguments.input), "after": described(output), "model": arguments.model}
 
 
+def enlarge(arguments):
+    output = Path(arguments.output)
+    if output.exists():
+        raise PictureError(f"{output} already exists; no file is ever overwritten")
+    image = opened(arguments.input)
+    if arguments.min_width <= image.width:
+        raise PictureError(f"{arguments.input} is already {image.width} px wide; nothing to enlarge")
+    height = math.ceil(image.height * arguments.min_width / image.width - 1e-6)
+    density_size(image.size, (arguments.min_width, height))
+    result = enlarged(image, arguments.model).resize((arguments.min_width, height), Image.Resampling.LANCZOS)
+    result.save(output, quality=arguments.quality, method=6)
+    return {"before": described(arguments.input), "after": described(output), "model": arguments.model}
+
+
 def checked_ratio(before, after):
     drift = abs((after.width / after.height) / (before.width / before.height) - 1)
     if drift > RATIO_TOLERANCE:
@@ -127,6 +142,13 @@ def parsed_arguments():
     larger.add_argument("--model", default="upscayl-standard-4x")
     larger.add_argument("--quality", type=int, default=90)
     larger.set_defaults(action=upscale)
+    wider = commands.add_parser("enlarge", help="4x with Upscayl, then down to a width, keeping the ratio")
+    wider.add_argument("input")
+    wider.add_argument("output")
+    wider.add_argument("--min-width", type=int, required=True, help="width in pixels the result must have")
+    wider.add_argument("--model", default="upscayl-standard-4x")
+    wider.add_argument("--quality", type=int, default=95)
+    wider.set_defaults(action=enlarge)
     side_by_side = commands.add_parser("compare", help="full view and zoomed crop, before and after")
     side_by_side.add_argument("before")
     side_by_side.add_argument("after")
