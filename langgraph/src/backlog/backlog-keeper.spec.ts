@@ -7,6 +7,7 @@ import { BacklogKeeper } from './backlog-keeper.js';
 
 class ArchiveSpy implements BacklogArchive {
   readonly drafts: { runId: string; draft: BacklogDraft }[] = [];
+  readonly approved: { epicId: string; epicIssue: string }[] = [];
   readonly published: { epicId: string; links: readonly IssueLink[] }[] = [];
 
   constructor(private readonly fault: Error = new Error('none')) {}
@@ -14,6 +15,11 @@ class ArchiveSpy implements BacklogArchive {
   async keepDraft(runId: string, draft: BacklogDraft): Promise<void> {
     this.#failWhenAsked();
     this.drafts.push({ runId, draft });
+  }
+
+  async publishDraft(epicId: string, epicIssue = ''): Promise<void> {
+    this.#failWhenAsked();
+    this.approved.push({ epicId, epicIssue });
   }
 
   async recordPublished(epicId: string, links: readonly IssueLink[]): Promise<void> {
@@ -111,5 +117,33 @@ describe('BacklogKeeper', () => {
 
     expect(kept).toBe(true);
     expect(closed).toEqual([{ issue: 'https://github.com/demo/site/issues/120', stage: 'implemented' }]);
+  });
+
+  it('should publish the backlog in the database as soon as the user approves without waiting for GitHub', async () => {
+    const archive = new ArchiveSpy();
+
+    const kept = await new BacklogKeeper(archive).keep({
+      runId: 'pm~1',
+      step: step({ userApproved: 'yes', userWords: 'text' }),
+      handedBack: { userApproved: true, userWords: 'sim publica' },
+      earlier: { 'draft-issues': { backlog: DRAFT } },
+    });
+
+    expect(kept).toBe(true);
+    expect(archive.approved).toEqual([{ epicId: 'drive-e-creditos', epicIssue: '' }]);
+  });
+
+  it('should allow create-issues to finish with empty links when gh is unavailable', async () => {
+    const archive = new ArchiveSpy();
+
+    const kept = await new BacklogKeeper(archive).keep({
+      runId: 'pm~1',
+      step: step({ issueLinks: 'published-issues' }),
+      handedBack: { issueLinks: [] },
+      earlier: { 'draft-issues': { backlog: DRAFT } },
+    });
+
+    expect(kept).toBe(true);
+    expect(archive.published).toEqual([{ epicId: 'drive-e-creditos', links: [] }]);
   });
 });

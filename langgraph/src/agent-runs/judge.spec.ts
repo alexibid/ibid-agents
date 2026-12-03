@@ -111,4 +111,16 @@ describe('handBackShapeOf', () => {
 
     expect(verdict.details).toEqual(['"issueLinks" has no link for "Épico"; has "S1", which is not in the backlog.']);
   });
+
+  it('should accept empty published issues when an earlier backlog exists and gh is unavailable', async () => {
+    const backlog = {
+      id: 'drive',
+      project: 'papikapi',
+      items: [{ key: 'Épico', kind: 'epic', title: 'Drive', body: 'Texto', size: 'L', repository: 'alexibid/papikapi' }],
+    };
+
+    const verdict = await judgeHandBack(step({ issueLinks: 'published-issues' }), { issueLinks: [] }, { 'draft-issues': { backlog } });
+
+    expect(verdict).toEqual({ passed: true, details: [] });
+  });
 });

@@ -43,7 +43,7 @@
       "id": "approval",
       "name": "Aprovação",
       "doneBy": "user",
-      "task": "Read the draft with read_backlog and show the user every issue exactly as it is stored, grouped by size, and the issues that will be closed. Wait for an explicit yes and quote the user's exact words in \"userWords\". Never infer a yes.",
+      "task": "Read the draft with read_backlog and show the user every issue exactly as it is stored, grouped by size, and the issues that will be closed. Wait for an explicit yes and quote the user's exact words in \"userWords\". Never infer a yes. Approval immediately publishes the backlog in the database.",
       "fields": {
         "userApproved": "yes",
         "userWords": "text"
@@ -54,7 +54,7 @@
       "id": "create-issues",
       "name": "Criar as issues",
       "doneBy": "project-manager",
-      "task": "Read the approved draft with read_backlog. Create each issue with gh, or update the one in \"issue\", using exactly its stored title, body, issue type and labels. Link stories to the epic and tasks to their story as sub-issues, close the issues in \"closedIssues\", and hand back the link of every key. The flow engine records the links in the backlog.",
+      "task": "Read the approved draft with read_backlog. Create each issue with gh, or update the one in \"issue\", using exactly its stored title, body, issue type and labels. Link stories to the epic and tasks to their story as sub-issues, close the issues in \"closedIssues\", and hand back the link of every key. The flow engine records the links in the backlog. If gh fails or is unavailable, hand back [] in \"issueLinks\" so the already-published database is never blocked.",
       "fields": {
         "issueLinks": "published-issues"
       },

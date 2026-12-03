@@ -34,6 +34,7 @@ import { PostgresHandoffArchive } from './handoff/handoff-archive.js';
 import { registerHandoffTools } from './handoff/handoff-tools.js';
 import { BackgroundTestRunner } from './local/background-test-runner.js';
 import { registerBackgroundTestTools } from './local/background-test-tools.js';
+import { registerContentWriterTools } from './local/content-writer.js';
 import { createLocalLlmClient } from './local/local-llm.js';
 import { registerMemoryTools } from './memory/memory-tools.js';
 import { PostgresNoteArchive } from './memory/note-archive.js';
@@ -137,6 +138,7 @@ const backgroundTests = new BackgroundTestRunner({
 const { storyFlow, coachFlow, workspace } = await createFlows(agentRuns, backgroundTests);
 registerStoryTools(server, storyFlow, workspace, new EpicProgressReader(new PostgresBacklogArchive(database)), backgroundTests, localLlm);
 registerBackgroundTestTools(server, backgroundTests);
+registerContentWriterTools(server, localLlm);
 registerCoachTools(server, coachFlow);
 server.registerTool(
   'flow_cost',

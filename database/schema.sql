@@ -183,6 +183,7 @@ create table if not exists backlog_items (
 );
 
 create index if not exists backlog_items_recent on backlog_items (updated_at desc);
+create unique index if not exists backlog_items_epic_issue_url on backlog_items (issue_url) where kind = 'epic' and issue_url <> '';
 
 alter table backlog_items add column if not exists work_state text not null default 'open';
 alter table backlog_items add column if not exists stage text not null default '';

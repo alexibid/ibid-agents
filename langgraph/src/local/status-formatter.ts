@@ -38,7 +38,7 @@ export async function formatStoryStatus(
   };
   const result = await localLlm.invokeStructured(
     StatusUpdateSchema,
-    'Format ONLY the Portuguese (PT-PT) bullet list for this story using ONLY the provided facts, with [✅ Concluído], [🔄 Em curso], [⏳ Pendente], or [❌ Bloqueado]. One short bullet per item, no header lines. Return strict JSON only.',
+    'Format ONLY the Portuguese (PT-PT) bullet list for this story using ONLY the provided facts. Each bullet MUST be on its own newline starting with "- [✅ Concluído]", "- [🔄 Em curso]", "- [⏳ Pendente]", or "- [❌ Bloqueado]". Never put two bullets on the same line and never output header lines. Return strict JSON only.',
     JSON.stringify(facts),
   );
   return result.ok ? `${header}\n\n${result.data.statusUpdate}` : fallback;

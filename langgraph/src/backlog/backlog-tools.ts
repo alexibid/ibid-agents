@@ -27,22 +27,32 @@ export function registerBacklogTools(
       inputSchema: {
         project: z.string().default('').describe('Only the epics of this project. Empty reads every project.'),
         epicId: z.string().default('').describe('Only this epic. Empty reads every epic.'),
+        includeClosed: z
+          .boolean()
+          .default(false)
+          .describe('Include closed epics and items. Defaults to false to keep the payload compact.'),
         includeBody: z
           .boolean()
           .optional()
           .describe('Include full markdown body of each issue. Defaults to true when epicId is given, false when listing all epics.'),
       },
     },
-    async ({ project, epicId, includeBody }) =>
+    async ({ project, epicId, includeClosed, includeBody }) =>
       archive
         .epics(project)
         .then((epics) => (epicId === '' ? epics : epics.filter((epic) => epic.id === epicId)))
         .then((epics) => {
+          const filtered =
+            epicId !== '' || includeClosed
+              ? epics
+              : epics
+                  .map((epic) => ({ ...epic, items: epic.items.filter((item) => item.workState !== 'closed') }))
+                  .filter((epic) => epic.items.length > 0);
           const withBody = includeBody ?? epicId !== '';
           if (withBody) {
-            return epics;
+            return filtered;
           }
-          return epics.map((epic) => ({
+          return filtered.map((epic) => ({
             ...epic,
             items: epic.items.map(({ body: _body, ...rest }) => rest),
           }));

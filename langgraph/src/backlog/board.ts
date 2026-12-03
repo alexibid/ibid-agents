@@ -89,7 +89,7 @@ function conversationOf(item: StoredItem, conversations: IssueConversations, inh
 }
 
 function stateOf(item: StoredItem): CardState {
-  return item.issueUrl === '' ? 'draft' : item.workState;
+  return item.state === 'draft' && item.issueUrl === '' ? 'draft' : item.workState;
 }
 
 function stageOf(item: StoredItem): string {

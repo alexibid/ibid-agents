@@ -6,7 +6,7 @@ const REPO = 'demo/site';
 const url = (number: number) => `https://github.com/${REPO}/issues/${number}`;
 
 const item = (
-  fields: Pick<StoredItem, 'key' | 'kind' | 'title' | 'parent' | 'issueUrl'> & Partial<Pick<StoredItem, 'workState' | 'stage'>>,
+  fields: Pick<StoredItem, 'key' | 'kind' | 'title' | 'parent' | 'issueUrl'> & Partial<Pick<StoredItem, 'state' | 'workState' | 'stage'>>,
 ): StoredItem => ({
   body: '',
   size: 'M',
@@ -61,5 +61,17 @@ describe('boardOf', () => {
     ]);
 
     expect(boardOf([older, closed, bookMotion]).map(({ id }) => id)).toEqual(['book-motion', 'older', 'closed']);
+  });
+
+  it('should show an approved item as open on the board even before GitHub links exist', () => {
+    const approved = epicWith('approved', '2026-12-02T10:00:00Z', [
+      item({ key: 'Epic', kind: 'epic', title: 'Approved', parent: '', issueUrl: '', state: 'published' }),
+      item({ key: 'S1', kind: 'story', title: 'Story without link yet', parent: 'Epic', issueUrl: '', state: 'published' }),
+    ]);
+
+    const [board] = boardOf([approved]);
+
+    expect(board?.epic.state).toBe('open');
+    expect(board?.stories[0]?.state).toBe('open');
   });
 });

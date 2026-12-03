@@ -136,8 +136,7 @@ python3 $S/pictures.py compare <picture> <scratch>/new.webp <scratch>/compare.pn
   `/assistant` can route small fixes via `/quick-change` if asked).
 - **For `ibid-website`**: NEVER edit generated files under `public/pages/` (`*.html`, `routes.json`)
   or `src/prerender-routes.txt`. Read and write pages and URLs directly via the local
-  `ibid-website` API (`http://127.0.0.1:4510/api/v1/pages`, `/api/v1/urls`, `/api/v1/media`), which
-  saves to PostgreSQL and automatically regenerates `public/pages/*.html`, `public/pages/routes.json`,
+  `ibid-website` API (`http://127.0.0.1:4510/api/v1/pages`, `/api/v1/urls`, `/api/v1/media`) or `write_content_local` on `ibid-langgraph` (which formats short paragraphs via the local LLM, checks editorial rules, saves to PostgreSQL, and automatically regenerates `public/pages/*.html`, `public/pages/routes.json`,
   and `src/prerender-routes.txt`.
 - **Image placement in `ibid-website`**: feature images (`img-feature`) always precede their
   section heading; normal images always follow their heading.

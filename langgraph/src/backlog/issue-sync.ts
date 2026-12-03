@@ -56,6 +56,18 @@ export class GithubIssueSync implements IssueSync {
   ) {}
 
   async show(origin: StoryOrigin, stage: IssueStage): Promise<GithubSync> {
+    if (addressOf(origin.issue) === undefined) {
+      const epic = addressOf(origin.epic);
+      if (epic === undefined || stage === 'stopped') {
+        return notLinked();
+      }
+      try {
+        await this.labelEpicWorking(epic);
+        return { state: 'updated', on: this.now().toISOString(), detail: `epic #${epic.number} shows "working"` };
+      } catch (error) {
+        return { state: 'failed', on: this.now().toISOString(), detail: error instanceof Error ? error.message : String(error) };
+      }
+    }
     return this.synced(origin, async (story) => {
       const repaired = await this.labelStage(story, stage);
       await this.writeStatusComment(story, stage, origin.conversation);

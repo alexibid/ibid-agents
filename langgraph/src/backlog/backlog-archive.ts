@@ -32,6 +32,7 @@ export interface StoredEpic {
 
 export interface BacklogArchive {
   keepDraft(runId: string, draft: BacklogDraft): Promise<void>;
+  publishDraft(epicId: string, epicIssue?: string): Promise<void>;
   recordPublished(epicId: string, links: readonly IssueLink[]): Promise<void>;
   epics(project: string): Promise<StoredEpic[]>;
 }
@@ -65,6 +66,7 @@ const KEEP_ITEM = `
         issue_url = case when excluded.issue_url <> '' then excluded.issue_url else backlog_items.issue_url end,
         state = 'draft', run_id = excluded.run_id, updated_at = now()`;
 
+const PUBLISH_DRAFT = `update backlog_items set state = 'published', updated_at = now() where epic_id = $1`;
 const PUBLISH_ITEM = `update backlog_items set issue_url = $3, state = 'published', updated_at = now() where epic_id = $1 and key = $2`;
 
 const EPICS = `
@@ -72,15 +74,22 @@ const EPICS = `
   where $1 = '' or project = $1
   order by max(updated_at) over (partition by epic_id) desc, epic_id, position`;
 
+const EPIC_ID_FOR_ISSUE = `
+  select epic_id from backlog_items
+  where kind = 'epic' and issue_url = any($1::text[])
+  limit 1`;
+
 export class PostgresBacklogArchive implements BacklogArchive {
   constructor(private readonly database: Database) {}
 
-  keepDraft(runId: string, draft: BacklogDraft): Promise<void> {
+  async keepDraft(runId: string, draft: BacklogDraft): Promise<void> {
+    const epicIssue = draft.items.find((item) => item.kind === 'epic')?.issue ?? '';
+    const epicId = epicIssue === '' ? draft.id : ((await this.epicIdForIssues([epicIssue])) ?? draft.id);
     const keys = draft.items.map((item) => item.key);
     const items: Statement[] = draft.items.map((item, position) => ({
       text: KEEP_ITEM,
       values: [
-        draft.id,
+        epicId,
         item.key,
         position,
         item.kind,
@@ -94,16 +103,31 @@ export class PostgresBacklogArchive implements BacklogArchive {
         runId,
       ],
     }));
-    return this.database.inOneTransaction([{ text: DROP_LEFT_OUT, values: [draft.id, keys] }, ...items]);
+    return this.database.inOneTransaction([{ text: DROP_LEFT_OUT, values: [epicId, keys] }, ...items]);
   }
 
-  recordPublished(epicId: string, links: readonly IssueLink[]): Promise<void> {
-    return this.database.inOneTransaction(links.map((link) => ({ text: PUBLISH_ITEM, values: [epicId, link.key, link.url] })));
+  async publishDraft(epicId: string, epicIssue = ''): Promise<void> {
+    const targetId = epicIssue === '' ? epicId : ((await this.epicIdForIssues([epicIssue])) ?? epicId);
+    return this.database.inOneTransaction([{ text: PUBLISH_DRAFT, values: [targetId] }]);
+  }
+
+  async recordPublished(epicId: string, links: readonly IssueLink[]): Promise<void> {
+    if (links.length === 0) {
+      return;
+    }
+    const urls = links.map((link) => link.url);
+    const targetId = (await this.epicIdForIssues(urls)) ?? epicId;
+    return this.database.inOneTransaction(links.map((link) => ({ text: PUBLISH_ITEM, values: [targetId, link.key, link.url] })));
   }
 
   async epics(project: string): Promise<StoredEpic[]> {
     const rows = await this.database.rows<ItemRow>(EPICS, [project]);
     return groupedByEpic(rows);
+  }
+
+  private async epicIdForIssues(urls: readonly string[]): Promise<string | undefined> {
+    const rows = await this.database.rows<{ readonly epic_id: string }>(EPIC_ID_FOR_ISSUE, [urls]);
+    return rows[0]?.epic_id;
   }
 }
 

@@ -295,10 +295,11 @@ export { ensureNoPendingDecision };
 
 export function storiesToSync(reports: readonly StoryReport[]): StoryReport[] {
   const byIssue = new Map<string, StoryReport>();
-  for (const report of reports.filter(({ origin }) => origin.issue !== '')) {
-    const kept = byIssue.get(report.origin.issue);
+  for (const report of reports.filter(({ origin }) => origin.issue !== '' || origin.epic !== '')) {
+    const key = report.origin.issue !== '' ? report.origin.issue : `epic:${report.origin.epic}`;
+    const kept = byIssue.get(key);
     if (kept === undefined || (kept.status === 'abandoned' && report.status !== 'abandoned')) {
-      byIssue.set(report.origin.issue, report);
+      byIssue.set(key, report);
     }
   }
   return [...byIssue.values()];
@@ -340,7 +341,9 @@ async function compressOversizedReport(report: StoryReport, localLlm?: LocalLlmC
 }
 
 function slimReport(report: StoryReport): StoryReport {
-  return report.history.length <= 3 ? report : { ...report, history: report.history.slice(-3) };
+  const trimmedHistory = report.history.length <= 3 ? report.history : report.history.slice(-3);
+  const trimmedFiles = report.next === 'nothing' || report.files.length <= 8 ? report.files : report.files.slice(0, 8);
+  return { ...report, history: trimmedHistory, files: trimmedFiles };
 }
 
 function compactText(value: unknown) {

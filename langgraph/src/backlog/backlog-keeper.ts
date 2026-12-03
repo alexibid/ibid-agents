@@ -27,7 +27,13 @@ export class BacklogKeeper implements ResultKeeper {
       }
       if (kind === 'published-issues') {
         const draft = draftIn(earlier);
-        return [() => this.archive.recordPublished(draft.id, parsedLinks(handedBack[field], draft).value)];
+        const raw = handedBack[field];
+        const links = Array.isArray(raw) && raw.length === 0 ? [] : parsedLinks(raw, draft).value;
+        return [() => this.archive.recordPublished(draft.id, links)];
+      }
+      if (field === 'userApproved' && kind === 'yes' && handedBack[field] === true) {
+        const draft = draftsIn(earlier).at(0);
+        return draft === undefined ? [] : [() => this.archive.publishDraft(draft.id, epicIssueOf(draft))];
       }
       if (field === 'closedIssues' && Array.isArray(handedBack[field])) {
         const urls = handedBack[field].filter((value): value is string => typeof value === 'string' && value.trim() !== '');
@@ -58,4 +64,8 @@ function draftIn(earlier: Readonly<Record<string, unknown>>): BacklogDraft {
     throw new Error('No earlier step handed back a backlog to publish.');
   }
   return found;
+}
+
+function epicIssueOf(draft: BacklogDraft): string {
+  return draft.items.find((item) => item.kind === 'epic')?.issue ?? '';
 }

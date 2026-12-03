@@ -117,6 +117,9 @@ async function unpublishedProblem(value: unknown, draft: BacklogDraft | undefine
   if (draft === undefined) {
     return 'cannot be judged, because no earlier step handed back a backlog';
   }
+  if (Array.isArray(value) && value.length === 0) {
+    return OK;
+  }
   const links = parsedLinks(value, draft);
   if (links.problems.length > 0) {
     return links.problems.join('; ');
